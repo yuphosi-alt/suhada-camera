@@ -31,7 +31,7 @@ void main(){ vec3 s=vec3(0.); float n=0.;
     float w=(pow(1.-texture(g,q).r,3.)+.0005)*(1.+5.*pow(dot(c,vec3(.299,.587,.114)),6.)); s+=c*w; n+=w; }
   o=vec4(s/n,smoothstep(.35,.75,1.-texture(g,v).r)); }`;
 
-const MAXW = 40, MAXE = 8, MAXF = 5;
+const MAXW = 60, MAXE = 12, MAXF = 6;
 const FINAL = `#version 300 es
 precision highp float; in vec2 v; out vec4 o;
 uniform sampler2D src,small,base,m1,m2,wide,m3,bok;
@@ -41,10 +41,11 @@ uniform vec2 img; uniform float flip, original;
 uniform vec3 lens; uniform vec2 focus; // レンズ補正, 遠近感補正, 余白を消す拡大率 / 遠近感の中心
 uniform int nw,ne,nf;
 uniform vec4 wp[${MAXW}]; uniform vec2 wm[${MAXW}]; uniform vec4 we[${MAXE}];
+uniform int nh; uniform vec4 hc[${MAXF}],hx[${MAXF}]; uniform float hedge; // 小顔: 中心と半径 / 顔の縦軸と強さ / 写真の端で弱める幅
 uniform vec4 faces[${MAXF}]; uniform vec3 tone[${MAXF}];
 uniform float smooth_,keep,white,even_,under,eye,lip,cheek,expo,contrast,sat,warm,sharp,glow,pore,gloss,teeth,bg;
 uniform vec3 lipC,cheekC;
-uniform vec4 fgain; uniform vec4 fmix; uniform float famt; // rgbゲイン+黒浮き / 彩度,コントラスト
+uniform vec4 fgain; uniform vec4 fmix; uniform float famt; // 中間の色味rgb+明るさの持ち上げ / 彩度,コントラスト,黄ばみ取り,黒の淡さ
 const vec3 Y=vec3(.299,.587,.114);
 float lum(vec3 c){return dot(c,Y);}
 vec2 chroma(vec3 c){float y=lum(c);return vec2(c.r-y,c.b-y);}
@@ -58,6 +59,16 @@ vec3 cubic(vec2 q){
   r+=texture(src,vec2(p0.x,p3.y)).rgb*w0.x*w3.y+texture(src,vec2(p1.x,p3.y)).rgb*w12.x*w3.y+texture(src,vec2(p3.x,p3.y)).rgb*w3.x*w3.y;
   return clamp(r,0.,1.);
 }
+float headR(int i,vec2 p){ vec2 e=p-hc[i].xy,a=hx[i].xy; return length(vec2(e.x*a.y-e.y*a.x,dot(e,a))/hc[i].zw); }
+// 顔全体を中心へ向けて縮める。まわりの髪や首へはなだらかにつなぎ、となりの人の顔は動かさない
+vec2 head(vec2 p){
+  vec2 s=vec2(0.);
+  for(int i=0;i<nh;i++){ if(hx[i].z<=0.) continue; float r=headR(i,p); if(r>=2.4) continue;
+    float w=mix(.55,1.,smoothstep(0.,1.,r))*(1.-smoothstep(1.2,2.4,r));
+    for(int j=0;j<nh;j++) if(j!=i) w*=smoothstep(.8,1.6,headR(j,p));
+    s+=(p-hc[i].xy)*hx[i].z*w; }
+  vec2 d=mix(p,img-p,step(0.,s)); return p+s*clamp(d/hedge,0.,1.);
+}
 void main(){
   vec2 f=vec2(v.x,flip>.5?1.-v.y:v.y);
   vec2 p=region.xy+f*region.zw;
@@ -66,7 +77,7 @@ void main(){
   if(original<.5){
     vec2 C=img*.5, d=(p-C)/lens.z; p=C+d*(1.+lens.x*dot(d,d)/dot(C,C)); // SELFIE_CORRECTOR の warp() と同じ式
     vec2 e0=p-focus, ed=1.-abs(p-C)/C; float sg=min(img.x,img.y)*.32;
-    p+=e0*lens.y*exp(-dot(e0,e0)/(2.*sg*sg))*clamp(min(ed.x,ed.y),0.,1.); q=p;
+    p+=e0*lens.y*exp(-dot(e0,e0)/(2.*sg*sg))*clamp(min(ed.x,ed.y),0.,1.); if(nh>0) p=head(p); q=p;
     vec2 s=vec2(0.); float W=0.;
     for(int i=0;i<nw;i++){ vec2 e=(p-wp[i].xy)/wp[i].z; float a=max(0.,1.-dot(e,e)); a*=a; s+=wm[i]*a; W+=a; }
     q=p-s/max(1.,W);
@@ -97,11 +108,11 @@ void main(){
   c-=skin*even_*.45*mix(vec3(lum(wd)),wd,.4);
   c+=skin*gloss*hl*1.5*(1.-c);
   vec2 dc=chroma(b)-chroma(t); float red=max(dc.x-.012,0.)*skin*even_*.8;
-  c+=vec3(-red,red*.45,0.);
+  c+=vec3(-red*.9,red*.25,red*.3); // 赤みを引いたぶん黄色く見えないように、青も少し足す
   float dark=clamp(lum(t)-lum(b),0.,.22);
   c+=k.r*(1.-min(1.,a.g*1.5))*under*dark*.75*t/max(.2,lum(t));
   // もともと明るい肌や明るい部分ほど弱めて、白飛びを防ぐ
-  float w=skin*white*mix(.15,1.,clamp((.84-lum(t))/.26,0.,1.))*(1.-.8*smoothstep(.7,.95,lum(b))); vec3 up=1.-pow(max(1.-c,0.),vec3(1.+.55*w)); up=mix(up,vec3(lum(up)),.12*w); up.b+=.012*w; c=up;
+  float w=skin*white*mix(.15,1.,clamp((.84-lum(t))/.26,0.,1.))*(1.-.8*smoothstep(.7,.95,lum(b))); vec3 up=1.-pow(max(1.-c,0.),vec3(1.+.55*w)); up=mix(up,vec3(lum(up)),.12*w); up.b+=.012*w; c=up; c.b+=skin*min(1.,white*1.1+even_*.15)*.55*max(0.,c.g-c.b); // 黄ぐすみを取って透明感を出す
   float pale=1.-smoothstep(.08,.2,chroma(t).x); c+=skin*glow*(.4+1.1*pale)*mix(vec3(.13,.0,.035),vec3(.17,.045,.0),pale)*(1.-c);
   c+=k.b*eye*(fine*.9+c*(1.-c)*.35);
   c=mix(c,lipC*(.3+1.15*lum(c)),a.b*lip*.6);
@@ -113,7 +124,9 @@ void main(){
   c=expo>0.?1.-pow(max(1.-c,0.),vec3(exp2(expo))):c*exp2(expo); c+=vec3(.06,.008,-.06)*warm;
   c=clamp(c,0.,1.); vec3 S=c*c*(3.-2.*c); c=contrast>=0.?mix(c,S,contrast):mix(c,vec3(.5),-contrast*.4);
   c=mix(vec3(lum(c)),c,1.+sat);
-  vec3 g=c*fgain.rgb; g=mix(g,g*g*(3.-2.*g),fmix.y); g=fgain.a+g*(1.-fgain.a); g=mix(vec3(lum(g)),g,fmix.x); c=mix(c,g,famt);
+  // フィルター。白と黒は染めず、中間の明るさにだけ薄く色をのせる
+  if(famt>0.){ vec3 g=1.-pow(1.-c,vec3(1.+fgain.a)); g.b+=max(0.,min(g.r,g.g)-g.b)*fmix.z; float gy=clamp(lum(g),0.,1.); g+=fgain.rgb*4.*gy*(1.-gy);
+    g=clamp(g,0.,1.); g=mix(g,g*g*(3.-2.*g),fmix.y); g=mix(vec3(lum(g)),g,fmix.x); g=fmix.w+g*(1.-fmix.w); c=mix(c,g,famt); }
   o=vec4(clamp(c,0.,1.),1.);
 }`;
 
@@ -125,13 +138,15 @@ const LIPI=[78,95,88,178,87,14,317,402,318,324,308,415,310,311,312,13,82,81,80,1
 const UNDER=[[33,7,163,144,145,153,154,155,133,244,233,232,231,230,229,228,31,226],[263,249,390,373,374,380,381,382,362,464,453,452,451,450,449,448,261,446]];
 const JAW=[[132,172,136,150],[361,397,365,379]];
 
+// g: 色味rgb, 明るさ / m: 彩度, コントラスト, 黄ばみ取り, 黒の淡さ。どれも透明感のある薄い色にそろえる
 export const FILTERS={
-  none:{name:'なし',g:[1,1,1,0],m:[1,0]},
-  sakura:{name:'さくら',g:[1.05,.99,1.03,.03],m:[1.02,0]},
-  asa:{name:'朝の光',g:[1.07,1.03,.95,.02],m:[1.05,.1]},
-  sora:{name:'青空',g:[.97,1.01,1.07,.01],m:[1.04,.15]},
-  film:{name:'フィルム',g:[1.02,.98,.91,.07],m:[.82,.3]},
-  mono:{name:'モノクロ',g:[1,1,1,.02],m:[0,.3]},
+  none:{name:'なし',g:[0,0,0,0],m:[1,0,0,0]},
+  clear:{name:'透明感',g:[-.004,.002,.016,.2],m:[.97,.06,.2,0]},
+  sakura:{name:'さくら',g:[.018,-.006,.012,.14],m:[1,.03,.14,0]},
+  asa:{name:'朝の光',g:[.013,.004,-.001,.17],m:[1,.04,.06,0]},
+  milk:{name:'ミルク',g:[.006,.002,.004,.24],m:[.88,0,.14,.02]},
+  sora:{name:'青空',g:[-.014,.003,.022,.1],m:[1.05,.08,.12,0]},
+  film:{name:'フィルム',g:[.012,.002,-.006,.1],m:[.86,.12,0,.03]},
 };
 
 export const canP3=()=>{ try{ return matchMedia('(color-gamut: p3)').matches && 'drawingBufferColorSpace' in WebGL2RenderingContext.prototype && 'unpackColorSpace' in WebGL2RenderingContext.prototype &&
@@ -262,7 +277,7 @@ export class Engine{
   // ---- タップで消す ----
   // 表示上の点を、ゆがみ・輪郭の補正をさかのぼって元の写真の点に直す
   source(s,x,y){
-    const L=this.lens(s); [x,y]=this.lensMap(L,x,y); const W=this.warps(s); let sx=0,sy=0,sw=0;
+    const L=this.lens(s); [x,y]=this.lensMap(L,x,y); const W=this.warps(s); [x,y]=this.headMap(W,x,y); let sx=0,sy=0,sw=0;
     for(let i=0;i<W.p.length/4;i++){ const R=W.p[i*4+2],ex=(x-W.p[i*4])/R,ey=(y-W.p[i*4+1])/R,a=Math.max(0,1-ex*ex-ey*ey)**2; sx+=W.m[i*2]*a; sy+=W.m[i*2+1]*a; sw+=a; }
     x-=sx/Math.max(1,sw); y-=sy/Math.max(1,sw);
     for(let i=0;i<W.e.length/4;i++){ const [cx,cy,R,k]=W.e.slice(i*4,i*4+4),r=((x-cx)**2+(y-cy)**2)/(R*R); if(r<1){ const g=1-k*(1-r)**2; x=cx+(x-cx)*g; y=cy+(y-cy)*g; } }
@@ -330,16 +345,25 @@ export class Engine{
     const r=size*k*.014;
     for(const [n,c,m] of [['m1',a,1],['m2',b,.8],['m3',t,.35]]){ this.put('mc',c); this.put('mt',{w:W,h:H}); this.pass(this.pBlur,'mc','mt',r*m/W,0); this.put(n,{w:W,h:H}); this.pass(this.pBlur,'mt',n,0,r*m/H); }
   }
+  // シェーダーの head() と同じ計算
+  headMap(W,x,y){
+    const N=W.hc.length/4,R=(i,x,y)=>{ const [cx,cy,a,b]=W.hc.slice(i*4,i*4+4),[u,v]=W.hx.slice(i*4,i*4+2),ex=x-cx,ey=y-cy; return Math.hypot((ex*v-ey*u)/a,(ex*u+ey*v)/b); }, st=(a,b,t)=>{ t=Math.min(1,Math.max(0,(t-a)/(b-a))); return t*t*(3-2*t); };
+    let sx=0,sy=0; for(let i=0;i<N;i++){ const k=W.hx[i*4+2],r=R(i,x,y); if(k<=0||r>=2.4) continue; let w=(.55+.45*st(0,1,r))*(1-st(1.2,2.4,r)); for(let j=0;j<N;j++) if(j!==i) w*=st(.8,1.6,R(j,x,y)); sx+=(x-W.hc[i*4])*k*w; sy+=(y-W.hc[i*4+1])*k*w; }
+    const g=(s,v,n)=>s*Math.min(1,Math.max(0,(s>=0?n-v:v)/W.hedge)); return [x+g(sx,x,this.w),y+g(sy,y,this.h)];
+  }
   warps(s){
-    const p=[],m=[],e=[]; let max=0;
-    for(const f of this.geo.slice(0,4)){
+    const p=[],m=[],e=[],hc=[],hx=[]; let max=0,hmax=0;
+    const on=i=>s.slim&&!s.skip?.includes(i);
+    if(this.geo.some((f,i)=>on(i))) this.geo.forEach((f,i)=>{ const a=f.P(10),b=f.P(152),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,hy=L*.525,w=Math.max(f.d(234,454)*.525,hy*.7),k=on(i)?s.slim*.15:0;
+      hc.push((a[0]+b[0])/2,(a[1]+b[1])/2,w,hy); hx.push((b[0]-a[0])/L,(b[1]-a[1])/L,k,0); hmax+=k*1.6*Math.max(w,hy); });
+    for(const [i,f] of this.geo.entries()){
       const mid=f.P(1), ax=f.P(10), bx=f.P(152), L=Math.hypot(bx[0]-ax[0],bx[1]-ax[1])||1, n=[(bx[1]-ax[1])/L,-(bx[0]-ax[0])/L];
       const push=(i,R,amt)=>{ const q=f.P(i), t=(q[0]-mid[0])*n[0]+(q[1]-mid[1])*n[1], g=-Math.sign(t)*amt*f.size; p.push(...q,R*f.size,0); m.push(n[0]*g,n[1]*g); max=Math.max(max,Math.abs(g)); };
-      if(s.slim) for(const side of JAW) for(const i of side) push(i,.34,s.slim*.06);
+      if(on(i)) for(const side of JAW) for(const j of side) push(j,.34,s.slim*.012);
       if(s.nose) for(const i of [129,358]) push(i,.13,s.nose*.03);
       if(s.big) for(const E of EYES){ const a=f.P(E[0]),b=f.P(E[8]),R=Math.hypot(a[0]-b[0],a[1]-b[1])*.95; e.push((a[0]+b[0])/2,(a[1]+b[1])/2,R,s.big*.2); max=Math.max(max,R*.08*s.big+1); }
     }
-    return {p,m,e,max:max*1.05+4};
+    return {p,m,e,hc,hx,hedge:Math.max(1,...this.geo.map(f=>f.size*.35)),max:max*1.05+hmax+4};
   }
   // 以前のアプリ SELFIE_CORRECTOR の crop()。補正で出る余白が消える拡大率
   lens(s){
@@ -368,12 +392,13 @@ export class Engine{
     gl.uniform1i(u('nw'),W.p.length/4); gl.uniform1i(u('ne'),W.e.length/4); gl.uniform1i(u('nf'),this.geo.length);
     if(W.p.length){ gl.uniform4fv(u('wp'),W.p); gl.uniform2fv(u('wm'),W.m); }
     if(W.e.length) gl.uniform4fv(u('we'),W.e);
+    gl.uniform1i(u('nh'),W.hc.length/4); gl.uniform1f(u('hedge'),W.hedge); if(W.hc.length){ gl.uniform4fv(u('hc'),W.hc); gl.uniform4fv(u('hx'),W.hx); }
     if(this.geo.length){ gl.uniform4fv(u('faces'),this.geo.flatMap(g=>g.box)); gl.uniform3fv(u('tone'),this.geo.flatMap(g=>g.tone)); }
     f('smooth_',s.smooth); f('keep',s.keep); f('white',s.white); f('even_',s.even); f('under',s.under); f('eye',s.eye); f('lip',s.lip); f('cheek',s.cheek);
     f('expo',s.expo*.8); f('contrast',s.contrast*.6); f('sat',s.sat*.6); f('warm',s.warm); f('sharp',s.sharp); f('glow',s.glow); f('pore',s.pore); f('gloss',s.gloss); f('teeth',s.teeth); f('bg',this.personMask?s.bg:0);
     const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
     gl.uniform3f(u('lipC'),...rgb(s.lipColor)); gl.uniform3f(u('cheekC'),1,.62,.62);
-    const F=FILTERS[s.filter]||FILTERS.none; gl.uniform4f(u('fgain'),...F.g); gl.uniform4f(u('fmix'),...F.m,0,0); f('famt',s.filter==='none'?0:s.famt);
+    const F=FILTERS[s.filter]||FILTERS.none; gl.uniform4f(u('fgain'),...F.g.slice(0,3),F.g[3]*Math.min(1,.35+this.room)); gl.uniform4f(u('fmix'),...F.m); f('famt',s.filter==='none'?0:s.famt);
     gl.drawArrays(gl.TRIANGLES,0,3);
   }
   // 拡大表示用に、見えている範囲だけ元の画素を読み込む
@@ -466,11 +491,11 @@ let lm,sg,mode='IMAGE';
 export function detector(onbytes){
   return lm??=(async()=>{
     const [{FaceLandmarker},model]=await Promise.all([import(base()+'vision_bundle.mjs'),get('face_landmarker.json',5011478,onbytes)]);
-    return FaceLandmarker.createFromOptions(wasm(),{baseOptions:{modelAssetBuffer:model,delegate:'CPU'},runningMode:'IMAGE',numFaces:5,minFaceDetectionConfidence:.4});
+    return FaceLandmarker.createFromOptions(wasm(),{baseOptions:{modelAssetBuffer:model,delegate:'CPU'},runningMode:'IMAGE',numFaces:6,minFaceDetectionConfidence:.4});
   })().catch(e=>{ lm=null; throw e; });
 }
 // 写真は IMAGE、撮影中の映像は VIDEO で動かす
-export async function faceMode(m){ const d=await detector(); if(mode!==m){ mode=m; await d.setOptions({runningMode:m,numFaces:m==='VIDEO'?2:5}); } return d; }
+export async function faceMode(m){ const d=await detector(); if(mode!==m){ mode=m; await d.setOptions({runningMode:m,numFaces:m==='VIDEO'?2:6}); } return d; }
 // 人物と背景を分ける。{data,w,h} を返す
 export async function person(canvas){
   sg??=(async()=>{ const [{ImageSegmenter},model]=await Promise.all([import(base()+'vision_bundle.mjs'),get('selfie_segmenter.json',1)]);
