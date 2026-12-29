@@ -279,7 +279,7 @@ async function cutout(){
 // ---- 読み込み ----
 async function open(file,camera){
   if(!file) return; const me=++job; let ok=false;
-  $('home').hidden=true; $('edit').hidden=false; $('done').hidden=true; ready=false; busy('写真を開いています',.1);
+  $('toast').hidden=true; $('home').hidden=true; $('edit').hidden=false; $('done').hidden=true; ready=false; busy('写真を開いています',.1);
   try{
     const img=new Image(),u=URL.createObjectURL(file); img.src=u;
     try{ await img.decode(); }catch{ await new Promise((r,j)=>{ if(img.complete&&img.naturalWidth) r(); else { img.onload=r; img.onerror=()=>j(new Error('decode')); } }); }
