@@ -115,7 +115,7 @@ input[type=range]::-moz-range-thumb{width:23px;height:23px;border-radius:50%;bac
   </div>
 </main>
 <input type="file" id="fCam" accept="image/*" capture="user" tabindex="-1" aria-hidden="true">
-<input type="file" id="fPick" accept="image/*" tabindex="-1" aria-hidden="true">
+<input type="file" id="fPick" accept="image/*" multiple tabindex="-1" aria-hidden="true">
 
 <section id="edit" hidden>
   <header class="bar">
@@ -301,8 +301,9 @@ async function open(file,camera){
     else { $('edit').hidden=true; $('home').hidden=false; toast(e.message==='webgl2'?'このブラウザでは動きません。SafariかChromeの最新版で開いてください。':'この写真は開けませんでした。JPEGかPNGの写真を選んでください。',7000); } }
 }
 // 編集画面からも写真選びへ直接戻れる。選ばずに閉じたときは、いまの写真と編集がそのまま残る
+// fPickのmultipleは、iPhoneで1枚選んでも一覧に残り、選び直せるようにするため。開くのは1枚だけ
 for(const i of ['pick','repick']) $(i).addEventListener('click',()=>$('fPick').click());
-for(const [f,c] of [['fCam',1],['fPick',0]]){ $(f).addEventListener('change',()=>{ const x=$(f).files[0]; $(f).value=''; if(x) camClose(); open(x,c); }); }
+for(const [f,c] of [['fCam',1],['fPick',0]]){ $(f).addEventListener('change',()=>{ const x=[...$(f).files]; $(f).value=''; if(x[0]) camClose(); open(x[0],c).then(()=>{ if(x.length>1&&ready&&$('toast').hidden) toast('編集できるのは1枚ずつです。最初の1枚を開きました。',5000); }); }); }
 addEventListener('dragover',e=>e.preventDefault()); addEventListener('drop',e=>{ e.preventDefault(); const f=[...e.dataTransfer.files].find(f=>f.type.startsWith('image/')); if(f) open(f); });
 const leave=()=>{ job++; $('toast').hidden=true; busy(); ready=false; free(); $('done').hidden=true; $('edit').hidden=true; $('home').hidden=false; };
 // 編集の途中で閉じるときは、もう一度押してもらう
