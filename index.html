@@ -4,121 +4,111 @@
 <meta name="description" content="広告なしの美肌カメラ。肌の質感を残したまま、毛穴、ムラ、明るさを整え、元の画素数で保存します。写真は端末の中だけで処理します。">
 <meta property="og:title" content="すはだカメラ">
 <meta property="og:description" content="広告なしの美肌カメラ。写真は端末の中だけで処理します。">
-<meta name="theme-color" content="#f58f7c">
+<meta name="theme-color" content="#f5dcdc">
 <meta name="apple-mobile-web-app-title" content="すはだカメラ">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="icon-192.png">
 <link rel="apple-touch-icon" href="icon-180.png">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Zen+Maru+Gothic:wght@500;700;900&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@1,400;1,500&family=Zen+Kaku+Gothic+New:wght@500;700&display=swap">
 <style>
-:root{color-scheme:dark;--coral:#f58f7c;--pale:#ffe0d4;--ink:#4a1226;--red:#c8203f;--bg:#17100f;--panel:#231918;--text:#fdf3ee;--dim:#c9b1a8}
+:root{color-scheme:light;--ink:#4b2530;--dim:#8a6470;--rose:#d4727f;--deep:#bb5566;--blush:#f7dfe0;--milk:#fff8f8;--line:#f0dadd;--serif:"Cormorant Garamond",Georgia,serif}
 *{box-sizing:border-box;min-width:0}
 [hidden]{display:none!important}
 html,body{height:100%}
-body{margin:0;background:var(--bg);color:var(--text);font:500 16px/1.6 "Zen Maru Gothic","Hiragino Maru Gothic ProN",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
-button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 12px;border-radius:22px;cursor:pointer}
+body{margin:0;background:var(--milk);color:var(--ink);font:500 15px/1.6 "Zen Kaku Gothic New","Hiragino Sans",sans-serif;overflow:hidden;-webkit-tap-highlight-color:transparent}
+button{font:inherit;color:inherit;background:none;border:0;min-height:44px;padding:0 12px;border-radius:22px;cursor:pointer;touch-action:manipulation}
 button:disabled{opacity:.35;cursor:default}
-:focus-visible{outline:3px solid #fff;outline-offset:2px}
+:focus-visible{outline:2.5px solid var(--deep);outline-offset:2px}
 input[type=file]{position:absolute;width:1px;height:1px;opacity:0;pointer-events:none}
+svg{width:24px;height:24px;display:block;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 
-#home{position:absolute;inset:0;overflow:auto;background:var(--coral);color:var(--ink);display:grid;grid-template-rows:minmax(230px,1fr) auto}
-#home svg{width:100%;height:100%;display:block}
-#home .art{position:relative;overflow:hidden}
-#home .art svg{position:absolute;inset:0}
-#home .say{padding:24px max(24px,env(safe-area-inset-left)) calc(24px + env(safe-area-inset-bottom));background:var(--pale);display:grid;gap:14px;justify-items:center;text-align:center}
-h1{margin:0;font-weight:900;font-size:clamp(34px,9vw,48px);line-height:1.05}
-#home p{margin:0;max-width:30em}
-#home .go{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;width:min(100%,440px)}
-.big{min-height:56px;border-radius:28px;font-weight:700;font-size:17px;background:var(--red);color:#fff}
-.big.alt{background:var(--ink)}
-#home small{font-size:13px}
-#home :focus-visible{outline-color:var(--ink)}
-@media(min-width:820px) and (min-height:480px){#home{grid-template:1fr/1.1fr 1fr}#home .say{align-content:center;padding:48px}}
+#home{position:absolute;inset:0;overflow:auto;display:flex;flex-direction:column;background:#eab9bd url(home.jpg) 52% 50%/cover}
+#home header{padding:calc(8vh + env(safe-area-inset-top)) 32px 0}
+h1{margin:0;font-weight:500;font-size:15px;line-height:1.5}
+h1 em{display:block;font:italic 400 clamp(64px,20vw,96px)/1 var(--serif);letter-spacing:-.01em;margin:0 0 8px -4px}
+#home .say{margin:auto auto 0;width:min(100%,460px);padding:32px 28px calc(28px + env(safe-area-inset-bottom));text-align:center}
+#home p{margin:0 0 18px}
+#home .go{display:flex;gap:12px}
+#pick{flex:1;height:60px;border-radius:30px;background:#fff;font-weight:700;font-size:17px;box-shadow:0 8px 20px #a34f5f38}
+#shoot{width:60px;height:60px;padding:0;border-radius:50%;display:grid;place-content:center;background:#ffffff70;border:1.5px solid #fff}
+#home small{display:block;margin-top:16px;font-size:13px}
+@media(min-width:820px){#home{background-position:50% 45%}#home header{padding-left:7vw}}
 
-#edit{position:absolute;inset:0;display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
-.bar{display:flex;align-items:center;gap:2px;padding:6px 8px}
+#edit,#cam,#done{position:absolute;inset:0;background:var(--milk);display:grid;grid-template:auto minmax(0,1fr) auto/minmax(0,1fr);padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left)}
+#cam{z-index:3}#done{z-index:4}
+.bar{display:flex;align-items:center;gap:4px;padding:8px 14px}
 .bar .sp{flex:1}
-.bar svg{width:22px;height:22px;display:block;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
-#save{background:var(--red);color:#fff;font-weight:700;padding:0 22px}
-#stage{position:relative;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none}
+.bar button{font-size:14px}.bar button:has(svg){width:44px;padding:0;display:grid;place-content:center}
+#save,.big{background:var(--deep);color:#fff;font-weight:700}
+#save{padding:0 24px;font-size:15px}
+.big{min-height:56px;border-radius:28px;font-size:17px;padding:0 28px;box-shadow:0 8px 20px #a34f5f38}
+#stage,#finder{position:relative;overflow:hidden;margin:0 14px;border-radius:28px;background:#f4e8e9;isolation:isolate}
+#stage{touch-action:none;user-select:none;-webkit-user-select:none}
 #gl{position:absolute;inset:0;width:100%;height:100%;-webkit-touch-callout:none}
-.tag{position:absolute;left:12px;bottom:12px;padding:3px 12px;border-radius:14px;background:#17100fcc;font-size:13px;pointer-events:none}
-#cmp{position:absolute;right:12px;bottom:12px;background:#17100fcc;font-size:14px;touch-action:none}
-#cmp:active{background:var(--pale);color:var(--ink)}
-.panel{background:var(--panel);display:grid;gap:4px;padding:8px 0 6px}
-.slide{display:grid;grid-template-columns:5.5em minmax(0,1fr) 3em;align-items:center;gap:10px;padding:0 16px;min-height:44px;font-size:14px;width:min(100%,680px);margin:auto}
-.slide output{text-align:right;font-variant-numeric:tabular-nums}
-input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;touch-action:none}
-input[type=range]::-webkit-slider-runnable-track{height:4px;border-radius:2px;background:#6d534d}
-input[type=range]::-moz-range-track{height:4px;border-radius:2px;background:#6d534d}
-input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:var(--coral);margin-top:-11px}
-input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radius:50%;background:var(--coral)}
-.row{display:flex;gap:8px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}
+.tag{position:absolute;left:12px;bottom:12px;padding:3px 12px;border-radius:14px;background:#fffffFe0;font-size:13px;pointer-events:none}
+#cmp{position:absolute;right:12px;bottom:12px;background:#fffffFe0;font-size:13px;display:flex;align-items:center;gap:6px;padding:0 14px;touch-action:none}
+#cmp svg{width:18px;height:18px}#cmp:active{background:var(--blush)}
+.panel{padding:6px 0 8px;width:min(100%,720px);margin:auto}
+.slide{display:grid;grid-template-columns:6.5em minmax(0,1fr) 1.9em;align-items:center;gap:12px;padding:0 24px;min-height:46px;font-size:14px}
+.slide output{font:italic 500 25px/1 var(--serif);text-align:right}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:44px;background:none;margin:0;touch-action:none;--from:0%;--to:0%}
+input[type=range]::-webkit-slider-runnable-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--line) var(--from),var(--rose) var(--from) var(--to),var(--line) var(--to))}
+input[type=range]::-moz-range-track{height:3px;border-radius:2px;background:linear-gradient(90deg,var(--line) var(--from),var(--rose) var(--from) var(--to),var(--line) var(--to))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:26px;height:26px;border-radius:50%;background:#fff;border:1.5px solid var(--rose);box-shadow:0 2px 8px #a34f5f55;margin-top:-11.5px}
+input[type=range]::-moz-range-thumb{width:23px;height:23px;border-radius:50%;background:#fff;border:1.5px solid var(--rose);box-shadow:0 2px 8px #a34f5f55}
+.row{display:flex;gap:4px;overflow-x:auto;padding:4px 16px;scrollbar-width:none}
 .row::-webkit-scrollbar{display:none}
-.row>*{flex:none}
-.row>:first-child{margin-left:auto}.row>:last-child{margin-right:auto}
-.chip{background:#38292680;font-size:14px;padding:0 16px;position:relative}
-.chip[aria-pressed=true]{background:var(--pale);color:var(--ink);font-weight:700}
-.chip.on::after{content:"";position:absolute;right:9px;top:8px;width:6px;height:6px;border-radius:50%;background:var(--coral)}
-.sw{width:44px;padding:0;border-radius:50%;border:3px solid transparent;background-clip:padding-box}
-.sw[aria-pressed=true]{border-color:#fff}
-#tabs button{font-size:14px;color:var(--dim)}
-#tabs button[aria-selected=true]{color:#fff;font-weight:700;box-shadow:inset 0 -3px var(--coral);border-radius:0}
-#busy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:12px;background:#17100fb0;text-align:center;padding:24px}
-#busy div{width:200px;height:6px;border-radius:3px;background:#6d534d;overflow:hidden}
-#busy i{display:block;height:100%;width:0;background:var(--coral)}
-#toast{position:absolute;left:50%;top:calc(66px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 32px);background:var(--pale);color:var(--ink);padding:8px 18px;border-radius:20px;font-size:14px;z-index:5}
+.row>*{flex:none}.row>:first-child{margin-left:auto}.row>:last-child{margin-right:auto}
+.tool{width:72px;padding:0 0 4px;border-radius:16px;font-size:12px;color:var(--dim);white-space:nowrap}
+.tool i{width:54px;height:54px;margin:3px auto 4px;border-radius:50%;display:grid;place-content:center;color:var(--ink);background:radial-gradient(circle,var(--in,#fff) 0 24px,#0000 24.7px),conic-gradient(var(--rose) calc(var(--v,0)*1%),var(--line) 0)}
+.tool[aria-pressed=true]{color:var(--ink);font-weight:700}.tool[aria-pressed=true] i{--in:var(--blush);color:var(--deep)}
+.thumb{width:78px;padding:3px 3px 4px;border-radius:20px;font-size:13px;color:var(--dim)}
+.thumb+.thumb{margin-left:4px}
+.thumb canvas,.thumb i{display:grid;place-content:center;width:72px;height:86px;border-radius:18px;margin-bottom:4px;background:var(--blush);color:var(--deep)}
+.thumb[aria-pressed=true]{color:var(--ink);font-weight:700}.thumb[aria-pressed=true] canvas{outline:2px solid var(--rose);outline-offset:2px}
+.sw{width:44px;height:44px;padding:0;border-radius:50%;border:4px solid var(--milk);box-shadow:none}
+.sw[aria-pressed=true]{box-shadow:0 0 0 2px var(--rose)}
+#tabs{gap:2px}
+#tabs button{font-size:14px;color:var(--dim);position:relative}
+#tabs button[aria-selected=true]{color:var(--ink);font-weight:700}
+#tabs button[aria-selected=true]::after{content:"";position:absolute;left:50%;bottom:5px;width:5px;height:5px;margin-left:-2.5px;border-radius:50%;background:var(--rose)}
+#busy{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:14px;background:#fff8f8d9;text-align:center;padding:24px;z-index:1}
+#busy::before{content:"";width:84px;height:84px;border-radius:50%;background:url(icon-512.png) 47% 52%/150%;box-shadow:0 0 0 4px #fff,0 8px 20px #a34f5f38}
+#busy div{width:180px;height:3px;border-radius:2px;background:var(--line);overflow:hidden}
+#busy i{display:block;height:100%;width:0;background:var(--rose)}
+#toast{position:absolute;left:50%;top:calc(68px + env(safe-area-inset-top));transform:translateX(-50%);width:max-content;max-width:calc(100% - 48px);background:var(--ink);color:#fff;padding:10px 20px;border-radius:22px;font-size:14px;z-index:5}
 
-#cam{position:absolute;inset:0;z-index:3;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-#finder{position:relative;overflow:hidden}
 #video{position:absolute;inset:0;width:100%;height:100%;object-fit:contain}
 #video.mirror{transform:scaleX(-1)}
-#count{position:absolute;inset:0;display:grid;place-content:center;font-size:min(44vw,220px);font-weight:900;line-height:1;text-shadow:0 2px 24px #0009;pointer-events:none}
+#count{position:absolute;inset:0;display:grid;place-content:center;font:italic 400 min(52vw,260px)/1 var(--serif);color:#fff;text-shadow:0 4px 30px #7a2f40a0;pointer-events:none}
 #flash{position:absolute;inset:0;background:#fff;opacity:0;pointer-events:none}
-#noCam{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:16px;padding:28px;text-align:center;background:var(--bg)}
-#noCam p{margin:0;max-width:24em}
-#cam .row{align-items:center}#cam .row span{font-size:14px;color:var(--dim)}
-.snap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;padding:8px 16px 14px}
-#shutter{width:76px;height:76px;padding:0;border-radius:50%;background:var(--coral);border:5px solid var(--bg);box-shadow:0 0 0 3px #fff;font-size:14px;font-weight:700;color:var(--ink)}
-.snap .chip{justify-self:start}.snap .chip:last-child{justify-self:end}
-#done{position:absolute;inset:0;z-index:4;background:var(--bg);display:grid;grid-template-rows:auto minmax(0,1fr) auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom)}
-#done img{width:100%;height:100%;object-fit:contain;-webkit-touch-callout:default;user-select:auto}
-#done .info{padding:14px 20px;display:grid;gap:10px;justify-items:center;text-align:center;background:var(--panel)}
-#done p{margin:0;font-size:14px}
-#done strong{font-size:18px}
-#done .big{width:min(100%,360px)}
-#fmt{display:flex;gap:8px}
+#noCam{position:absolute;inset:0;display:grid;place-content:center;justify-items:center;gap:20px;padding:28px;text-align:center;background:var(--blush)}
+#noCam p{margin:0;max-width:22em}
+#cam .panel{padding-top:12px}#cam .row{align-items:center}#cam .row span{font-size:13px;color:var(--dim);margin-right:4px}
+.chip{font-size:14px;padding:0 17px;color:var(--dim)}
+.chip[aria-pressed=true]{background:var(--blush);color:var(--ink);font-weight:700}
+.snap{display:grid;grid-template-columns:1fr auto 1fr;align-items:center;justify-items:center;padding:12px 16px 16px}
+#shutter{width:78px;height:78px;padding:0;border-radius:50%;background:url(icon-512.png) 47% 52%/150%;box-shadow:0 0 0 4px #fff,0 0 0 6px var(--rose);font-size:15px;font-weight:700;color:#fff;text-shadow:0 1px 6px #7a2f40}
+#shutter:active{transform:scale(.95)}
+.side{font-size:12px;color:var(--dim);padding:0;min-width:64px}.side i{width:48px;height:48px;margin:0 auto 3px;border-radius:50%;background:var(--blush);display:grid;place-content:center;color:var(--ink)}
+.side[aria-pressed=false] .on{display:none}
+
+#done img{width:100%;height:100%;object-fit:contain;padding:0 14px;-webkit-touch-callout:default;user-select:auto}
+#done .info{padding:16px 24px 18px;display:grid;gap:8px;justify-items:center;text-align:center}
+#done p{margin:0;font-size:13px;color:var(--dim)}
+#done strong{font:italic 500 27px/1.1 var(--serif)}
+#done .big{width:min(100%,360px);margin:4px 0}
+#fmt{display:flex;gap:4px}
+@media(max-height:600px){#home header{padding-top:24px}.tool i{width:46px;height:46px;background:radial-gradient(circle,var(--in,#fff) 0 20px,#0000 20.7px),conic-gradient(var(--rose) calc(var(--v,0)*1%),var(--line) 0)}.thumb canvas,.thumb i{height:66px}}
 </style></head><body>
 
 <main id="home">
-  <div class="art"><svg viewBox="0 0 400 400" preserveAspectRatio="xMidYMid slice" role="img" aria-label="手鏡に映る顔のイラスト">
-    <rect width="400" height="400" fill="#f58f7c"/><circle cx="330" cy="60" r="130" fill="#f9a792"/><circle cx="50" cy="380" r="150" fill="#ec7a69"/>
-    <g transform="rotate(9 200 200)">
-      <path d="M182 318h36l6 130h-48z" fill="#a5182f"/><path d="M203 318h15l6 130h-14z" fill="#841126"/>
-      <circle cx="209" cy="193" r="146" fill="#d96957"/><circle cx="200" cy="184" r="146" fill="#c8203f"/><path d="M200 38a146 146 0 0 1 0 292 146 146 0 0 0 0-292z" fill="#a5182f"/>
-      <circle cx="200" cy="184" r="129" fill="#ffe9df"/>
-      <clipPath id="m"><circle cx="200" cy="184" r="129"/></clipPath>
-      <g clip-path="url(#m)">
-        <path d="M98 330V172C98 98 142 72 200 72s104 28 104 102v156z" fill="#4a1226"/>
-        <path d="M170 236h60v50c40 8 66 22 76 50H94c10-28 36-42 76-50z" fill="#f2b196"/>
-        <path d="M170 252c18 18 42 18 60 0v14c-18 20-42 20-60 0z" fill="#dc9079"/>
-        <path d="M134 160c0-46 28-66 66-66s66 20 66 66c0 56-32 100-66 100s-66-44-66-100z" fill="#fbcdb5"/>
-        <path d="M200 94c38 0 66 20 66 66 0 56-32 100-66 100 26-20 44-56 44-100 0-34-16-58-44-66z" fill="#f4b9a0"/>
-        <path d="M128 176c4-52 34-60 74-86 14 32 44 40 70 82 6-60-18-96-72-96s-80 40-72 100z" fill="#4a1226"/>
-        <path d="M150 104c16-14 40-20 62-16" stroke="#7d2b45" stroke-width="7" fill="none" stroke-linecap="round"/>
-        <g fill="none" stroke="#4a1226" stroke-width="5" stroke-linecap="round"><path d="M154 180c8 9 22 9 30 0M216 180c8 9 22 9 30 0"/><path d="M152 187l-6 4M248 187l6 4" stroke-width="4"/><path d="M154 158c8-6 20-6 28-2M218 156c8-4 20-4 28 2" stroke-width="4" stroke="#7d3a42"/></g>
-        <path d="M199 186c-2 10-6 16-2 20 3 2 6 2 9 0" fill="none" stroke="#d98a74" stroke-width="4" stroke-linecap="round"/>
-        <ellipse cx="156" cy="206" rx="15" ry="9" fill="#f58f7c" opacity=".75"/><ellipse cx="244" cy="206" rx="15" ry="9" fill="#ee7d6c" opacity=".75"/>
-        <path d="M180 224c8-6 14-6 20-2 6-4 12-4 20 2-10 14-30 14-40 0z" fill="#c8203f"/>
-        <path d="M60 210L190 30h44L70 262z" fill="#fff" opacity=".2"/>
-      </g>
-    </g></svg></div>
+  <header><h1><em lang="en" aria-hidden="true">suhada</em>すはだカメラ</h1></header>
   <div class="say">
-    <h1>すはだカメラ</h1>
-    <p>肌の質感は残したまま、毛穴、ムラ、明るさを自然に整えます。</p>
-    <div class="go"><button class="big" id="pick">写真を選ぶ</button><button class="big alt" id="shoot">撮影する</button></div>
-    <small>標準カメラで撮った写真がいちばんきれいに仕上がります。<br>広告なし。写真はこの端末の中だけで処理します。</small>
+    <p>素肌のきれいを、そのまま写真に。</p>
+    <div class="go"><button id="pick">写真を選ぶ</button><button id="shoot" aria-label="撮影する"><svg viewBox="0 0 24 24"><path d="M3 8h4l2-3h6l2 3h4v11H3z"/><circle cx="12" cy="13" r="3.6"/></svg></button></div>
+    <small>広告なし。写真はこの端末の中だけで処理します。</small>
   </div>
 </main>
 <input type="file" id="fCam" accept="image/*" capture="user" tabindex="-1" aria-hidden="true">
@@ -126,12 +116,12 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 
 <section id="edit" hidden>
   <header class="bar">
-    <button id="back">閉じる</button><span class="sp"></span>
-    <button id="undo" aria-label="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 6L4 11l5 5M4 11h10a6 6 0 0 1 0 12"  transform="translate(0 -3)"/></svg></button>
-    <button id="redo" aria-label="やり直す"><svg viewBox="0 0 24 24"><path d="M15 6l5 5-5 5M20 11H10a6 6 0 0 0 0 12" transform="translate(0 -3)"/></svg></button>
+    <button id="back" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="sp"></span>
+    <button id="undo" aria-label="元に戻す"><svg viewBox="0 0 24 24"><path d="M9 5L4 10l5 5M4 10h10a5 5 0 0 1 0 10h-3"/></svg></button>
+    <button id="redo" aria-label="やり直す"><svg viewBox="0 0 24 24"><path d="M15 5l5 5-5 5M20 10H10a5 5 0 0 0 0 10h3"/></svg></button>
     <span class="sp"></span><button id="save">保存</button>
   </header>
-  <div id="stage"><canvas id="gl" role="img" aria-label="編集中の写真"></canvas><span class="tag" id="zoom"></span><button id="cmp">押すと加工前</button>
+  <div id="stage"><canvas id="gl" role="img" aria-label="編集中の写真"></canvas><span class="tag" id="zoom"></span><button id="cmp" aria-label="押しているあいだ加工前を表示"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 6h5v12H4zM15 6h5v12h-5z"/></svg>長押しで加工前</button>
     <div id="busy" hidden><span id="busyT" role="status"></span><div><i id="busyB"></i></div></div></div>
   <div class="panel">
     <div class="slide" id="slide"><label for="amt" id="amtL"></label><input type="range" id="amt" step="1"><output id="amtO" for="amt"></output></div>
@@ -142,12 +132,12 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 </section>
 
 <section id="cam" hidden>
-  <header class="bar"><button id="camBack">閉じる</button><span class="sp"></span><button id="camNative">標準カメラで撮る</button></header>
+  <header class="bar"><button id="camBack" aria-label="閉じる"><svg viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></svg></button><span class="sp"></span><button id="camNative">標準カメラで撮る</button></header>
   <div id="finder"><video id="video" muted autoplay playsinline></video><span class="tag" id="camSize"></span><div id="count" role="timer" aria-live="assertive"></div><div id="flash"></div>
     <div id="noCam" hidden><p id="noCamT"></p><button class="big" id="noCamGo">標準カメラで撮る</button></div></div>
   <div class="panel">
     <div class="row" id="timers" role="group" aria-label="タイマー"></div>
-    <div class="snap"><button class="chip" id="sound"></button><button id="shutter" aria-label="シャッター"></button><button class="chip" id="flip">前後切替</button></div>
+    <div class="snap"><button class="side" id="sound"><i><svg viewBox="0 0 24 24"><path d="M4 10v4h4l5 4V6L8 10z"/><path class="on" d="M17 9c1.500 2 1.500 4 0 6"/></svg></i><span id="soundT"></span></button><button id="shutter" aria-label="シャッター"></button><button class="side" id="flip"><i><svg viewBox="0 0 24 24"><path d="M4 11a8 8 0 0 1 14-4l2 2M20 5v4h-4M20 13a8 8 0 0 1-14 4l-2-2M4 19v-4h4"/></svg></i>前後</button></div>
   </div>
 </section>
 
@@ -164,17 +154,17 @@ input[type=range]::-moz-range-thumb{width:26px;height:26px;border:0;border-radiu
 <script type="module">
 import {Engine,FILTERS,detector,readExif,writeExif} from './engine.js';
 const $=i=>document.getElementById(i);
-const ZERO={k:0,p:0,glow:0,pore:0,smooth:0,keep:1,white:0,even:0,under:0,eye:0,big:0,slim:0,nose:0,lip:0,cheek:0,expo:0,contrast:0,sat:0,warm:0,sharp:0,filter:'none',famt:.7,lipColor:'#d2495a'};
+const ZERO={k:0,p:0,glow:0,pore:0,gloss:0,smooth:0,keep:1,white:0,even:0,under:0,eye:0,big:0,slim:0,nose:0,lip:0,cheek:0,expo:0,contrast:0,sat:0,warm:0,sharp:0,filter:'none',famt:.7,lipColor:'#d2495a'};
 const PRESETS={
   off:['加工なし',{}],
-  natural:['自然',{smooth:.42,pore:.4,white:.16,glow:.25,even:.25,under:.25,eye:.1,expo:.12}],
-  bright:['明るめ',{smooth:.5,pore:.45,white:.36,glow:.35,even:.3,under:.35,eye:.15,expo:.24}],
-  clear:['しっかり',{smooth:.8,pore:.75,keep:.8,white:.4,glow:.6,even:.5,under:.6,eye:.25,expo:.18}],
+  natural:['自然',{smooth:.5,pore:.45,gloss:.35,white:.16,glow:.25,even:.4,under:.35,eye:.15,sharp:.18,expo:.12}],
+  bright:['明るめ',{smooth:.55,pore:.5,gloss:.45,white:.34,glow:.35,even:.45,under:.45,eye:.2,sharp:.2,expo:.24}],
+  clear:['しっかり',{smooth:.8,pore:.75,keep:.85,gloss:.55,white:.38,glow:.5,even:.6,under:.65,eye:.28,sharp:.25,expo:.18}],
 };
 // [キー, 名前, 両方向か]
 const TABS={
   auto:['おまかせ'],
-  skin:['肌',['smooth','なめらか'],['pore','毛穴'],['keep','質感を残す'],['white','肌の明るさ'],['glow','血色'],['even','赤みを抑える'],['under','クマを薄く']],
+  skin:['肌',['smooth','なめらか'],['pore','毛穴'],['keep','質感を残す'],['white','肌の明るさ'],['glow','血色'],['gloss','ツヤ'],['even','ムラと赤み'],['under','クマ']],
   face:['目と輪郭',['eye','目の輝き'],['big','目の大きさ'],['slim','フェイスライン'],['nose','小鼻']],
   lens:['ゆがみ',['k','レンズ',1,35],['p','遠近感',1,30]],
   make:['メイク',['lip','リップ'],['cheek','チーク']],
@@ -226,23 +216,37 @@ const fit1=o=>o.expo?{...o,expo:Math.round(o.expo*(eng?.room??1)*100)/100}:o;
 const apply=(o,off)=>{ S={...ZERO,...o,...(off?{k:0,p:0}:lens)}; commit(); paint(); settle(); };
 const btn=(cls,text,fn,on)=>{ const b=document.createElement('button'); b.className=cls; b.textContent=text; if(on!==undefined) b.setAttribute('aria-pressed',on); b.addEventListener('click',fn); return b; };
 const swap=(box,els)=>{ const x=box.scrollLeft,i=[...box.children].indexOf(document.activeElement); box.replaceChildren(...els); box.scrollLeft=x; if(i>=0) box.children[i]?.focus({preventScroll:true}); };
+// 絵のついた項目。まわりの輪が効き具合
+const ICON={smooth:'<path d="M12 4c1 5 3 7 8 8-5 1-7 3-8 8-1-5-3-7-8-8 5-1 7-3 8-8z"/>',pore:'<circle cx="8" cy="8" r="1.6"/><circle cx="16" cy="7" r="1"/><circle cx="12" cy="13" r="2"/><circle cx="18" cy="14" r="1.4"/><circle cx="7" cy="17" r="1.2"/>',
+keep:'<path d="M6 19c-1-9 2-14 6-14s7 5 6 14M9 19c-1-7 0-10 3-10s4 3 3 10M12 13v6"/>',white:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.600L7 7M17 17l1.400 1.400M5.600 18.400L7 17M17 7l1.400-1.400"/>',
+glow:'<path d="M12 20C5 15 4 11 4 9a4 4 0 0 1 8-1 4 4 0 0 1 8 1c0 2-1 6-8 11z"/>',gloss:'<path d="M12 4c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/><path d="M9 15a3 3 0 0 0 2 3"/>',even:'<circle cx="9.500" cy="12" r="5.500"/><circle cx="14.500" cy="12" r="5.500"/>',under:'<path d="M3 10c4-6 14-6 18 0-4 5-14 5-18 0zM6 18c4 2 8 2 12 0"/><circle cx="12" cy="10" r="2"/>',
+eye:'<path d="M3 13c4-6 14-6 18 0-4 6-14 6-18 0z"/><circle cx="12" cy="13" r="2.600"/><path d="M19 3v4M17 5h4"/>',big:'<path d="M7 12c2-4 8-4 10 0-2 4-8 4-10 0z"/><path d="M4 8V4h4M20 8V4h-4M4 16v4h4M20 16v4h-4"/>',slim:'<path d="M6 5c-1 8 2 14 6 14s7-6 6-14M2 13h3M22 13h-3"/>',nose:'<path d="M12 4c0 5-3 8-4 11 0 3 3 2 4 4 1-2 4-1 4-4"/>',
+lens:'<circle cx="12" cy="12" r="8"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',k:'<path d="M5 5c3-1.500 11-1.500 14 0 1.500 3 1.500 11 0 14-3 1.500-11 1.500-14 0-1.500-3-1.500-11 0-14zM12 4v16M4 12h16"/>',p:'<path d="M8 6h8l4 12H4zM12 6v12M6 12h12"/>',
+lip:'<path d="M3 12c4-5 7-5 9-3 2-2 5-2 9 3-5 8-13 8-18 0zM3 12c6 1.500 12 1.500 18 0"/>',cheek:'<circle cx="12" cy="12" r="8"/><path d="M7.500 14h1M15.500 14h1M10 16.500c1.300.8 2.700.8 4 0"/>',
+expo:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',contrast:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',sat:'<circle cx="12" cy="9" r="5"/><circle cx="8.500" cy="15" r="5"/><circle cx="15.500" cy="15" r="5"/>',warm:'<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/>',sharp:'<path d="M12 4l8 15H4zM12 4v15"/>'};
+const ring=(k,max)=>Math.round(Math.abs(S[k])*100/(max||100)*100);
+const tool=(k,name,v,fn,on)=>{ const b=btn('tool','',fn,on??v>0); b.innerHTML=`<i><svg viewBox="0 0 24 24">${ICON[k]}</svg></i>`; b.firstChild.style.setProperty('--v',v); b.append(name); return b; };
+// 自分の写真で見せる仕上がり見本
+const thumbs=new Map();
+const thumb=(id,name,s,fn,on)=>{ const b=btn('thumb','',fn,on); if(ready){ if(!thumbs.has(id)) thumbs.set(id,eng.thumb(s,216,258)); b.append(thumbs.get(id)); } else b.append(document.createElement('canvas')); b.append(name); return b; };
+const track=()=>{ const r=$('amt'),lo=+r.min,w=r.max-lo,z=(0-lo)/w*100,v=(r.value-lo)/w*100; r.style.setProperty('--from',Math.min(z,v)+'%'); r.style.setProperty('--to',Math.max(z,v)+'%'); };
 const active=()=>tab==='auto'?null:tab==='filter'?(S.filter==='none'?null:['famt','効き具合']):TABS[tab].find(t=>t[0]===cur[tab]);
 function ui(){
-  swap($('tabs'),Object.entries(TABS).map(([k,v])=>{ const b=btn('',v[0],()=>{ tab=k; $('tools').scrollLeft=0; ui(); }); b.setAttribute('role','tab'); b.setAttribute('aria-selected',tab===k); return b; }));
+  swap($('tabs'),Object.entries(TABS).map(([k,v])=>{ const b=btn('',v[0],()=>{ if(k==='filter') for(const i of [...thumbs.keys()]) if(i.startsWith('f-')) thumbs.delete(i); tab=k; $('tools').scrollLeft=0; ui(); }); b.setAttribute('role','tab'); b.setAttribute('aria-selected',tab===k); return b; }));
   const T=$('tools');
   if(tab==='auto'){
-    const is=o=>same({...S,k:0,p:0},{...ZERO,...o,k:0,p:0}), L=Object.entries(PRESETS).map(([k,[n,o]])=>btn('chip',n,()=>apply(fit1(o),k==='off'),is(fit1(o))&&(k!=='off'||(!S.k&&!S.p))));
-    if(store.mine) L.push(btn('chip','マイ設定',()=>apply(store.mine),is(store.mine)));
-    L.push(btn('chip','今の設定を登録',()=>{ store.mine={...S}; keepStore(); ui(); toast('「マイ設定」に登録しました。'); })); swap(T,L);
-  } else if(tab==='filter') swap(T,Object.entries(FILTERS).map(([k,f])=>btn('chip',f.name,()=>{ S.filter=k; commit(); paint(); },S.filter===k)));
-  else swap(T,[...(tab==='lens'?[btn('chip',S.k||S.p?'補正オン':'補正オフ',()=>{ lens=S.k||S.p?{k:0,p:0}:AUTO; S={...S,...lens}; commit(); paint(); settle(); },!!(S.k||S.p))]:[]),...TABS[tab].slice(1).map(([k,n])=>btn('chip'+(S[k]!==ZERO[k]?' on':''),n,()=>{ cur[tab]=k; ui(); },cur[tab]===k))]);
+    const is=o=>same({...S,k:0,p:0},{...ZERO,...o,k:0,p:0}), L=Object.entries(PRESETS).map(([k,[n,o]])=>thumb('p-'+k,n,{...ZERO,...fit1(o)},()=>apply(fit1(o),k==='off'),is(fit1(o))&&(k!=='off'||(!S.k&&!S.p))));
+    if(store.mine) L.push(thumb('p-mine','マイ設定',{...ZERO,...store.mine},()=>apply(store.mine),is(store.mine)));
+    const add=btn('thumb','',()=>{ store.mine={...S}; keepStore(); thumbs.delete('p-mine'); ui(); toast('「マイ設定」に登録しました。'); }); add.innerHTML='<i><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i>登録'; add.setAttribute('aria-label','今の設定をマイ設定に登録'); L.push(add); swap(T,L);
+  } else if(tab==='filter') swap(T,Object.entries(FILTERS).map(([k,f])=>thumb('f-'+k,f.name,{...S,filter:k,k:0,p:0},()=>{ S.filter=k; commit(); paint(); },S.filter===k)));
+  else swap(T,[...(tab==='lens'?[tool('lens',S.k||S.p?'補正オン':'補正オフ',S.k||S.p?100:0,()=>{ lens=S.k||S.p?{k:0,p:0}:AUTO; S={...S,...lens}; commit(); paint(); settle(); })]:[]),...TABS[tab].slice(1).map(([k,n,both,max])=>tool(k,n,ring(k,max),()=>{ cur[tab]=k; ui(); },cur[tab]===k))]);
   $('colors').hidden=!(tab==='make'&&cur.make==='lip');
   swap($('colors'),LIPS.map((c,i)=>{ const b=btn('sw','',()=>{ S.lipColor=c; if(!S.lip) S.lip=.4; commit(); paint(); },S.lipColor===c); b.style.backgroundColor=c; b.setAttribute('aria-label',`リップの色 ${i+1}`); return b; }));
   const a=active(); $('slide').style.visibility=a?'':'hidden';
-  if(a){ $('amtL').textContent=a[1]; $('amt').max=a[3]||100; $('amt').min=a[2]?-$('amt').max:0; $('amt').value=Math.round(S[a[0]]*100); $('amtO').textContent=$('amt').value; }
+  if(a){ $('amtL').textContent=a[1]; $('amt').max=a[3]||100; $('amt').min=a[2]?-$('amt').max:0; $('amt').value=Math.round(S[a[0]]*100); $('amtO').textContent=$('amt').value; track(); }
   $('undo').disabled=at<=0; $('redo').disabled=at>=hist.length-1;
 }
-$('amt').addEventListener('input',()=>{ const a=active(); if(!a) return; S[a[0]]=$('amt').value/100; if(tab==='lens') lens={k:S.k,p:S.p}; $('amtO').textContent=$('amt').value; paint(); if(rect) settle(); });
+$('amt').addEventListener('input',()=>{ const a=active(); if(!a) return; S[a[0]]=$('amt').value/100; if(tab==='lens') lens={k:S.k,p:S.p}; $('amtO').textContent=$('amt').value; track(); const i=$('tools').querySelector('[aria-pressed=true] i'); if(tab!=='filter'&&tab!=='lens') i?.style.setProperty('--v',ring(a[0],a[3])); paint(); if(rect) settle(); });
 $('amt').addEventListener('change',commit);
 $('undo').addEventListener('click',()=>go(at-1)); $('redo').addEventListener('click',()=>go(at+1));
 addEventListener('keydown',e=>{ if($('edit').hidden||!$('done').hidden||!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z') return; e.preventDefault(); go(at+(e.shiftKey?1:-1)); });
@@ -258,13 +262,13 @@ async function open(file,camera){
     exif=readExif(await file.slice(0,262144).arrayBuffer()); photoName=(file.name||'').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N}_-]/gu,'')||'photo';
     if(!eng){ eng=new Engine($('gl')); eng.onrestore=()=>{ rect=null; paint(); settle(); }; }
     if(url) URL.revokeObjectURL(url); url=u; eng.load(img,img.naturalWidth,img.naturalHeight);
-    lens={k:0,p:0}; S={...ZERO,...fit1(PRESETS.natural[1]),...lens}; hist=[]; at=-1; tab='auto'; commit(); ready=true; view.k=0; fit=1; size(); ok=true;
+    lens={k:0,p:0}; S={...ZERO,...fit1(PRESETS.natural[1]),...lens}; hist=[]; at=-1; tab='auto'; thumbs.clear(); ready=true; commit(); view.k=0; fit=1; size(); ok=true;
     busy('顔を探しています',.2);
     const d=await detector(p=>me===job&&busy('初回の準備をしています',.2+.7*Math.min(1,p)));
     if(me!==job) return; busy('顔を探しています',.95); await new Promise(r=>setTimeout(r,30));
     const k=Math.min(1,1280/Math.max(eng.w,eng.h)), r=d.detect(eng.crop(0,0,eng.w,eng.h,Math.round(eng.w*k),Math.round(eng.h*k)));
     faces=r.faceLandmarks.length; eng.setFaces(r.faceLandmarks); rect=null;
-    if(at===0){ S={...S,...fit1(PRESETS.natural[1])}; hist=[{...S}]; ui(); } paint(); settle(); busy();
+    if(at===0){ S={...S,...fit1(PRESETS.natural[1])}; hist=[{...S}]; } thumbs.clear(); ui(); paint(); settle(); busy();
     if(!faces) toast('顔が見つかりませんでした。明るさと色味の調整は使えます。',6000);
     else if(camera) toast('撮った写真は、保存を押すまで端末に残りません。',5000);
   }catch(e){ console.error(e); if(me!==job) return; busy();
@@ -285,7 +289,7 @@ const timer=()=>[0,3,6,9].includes(store.timer)?store.timer:0, soundOn=()=>store
 function camUi(){
   const label=document.createElement('span'); label.textContent='タイマー';
   swap($('timers'),[label,...[0,3,6,9].map(n=>btn('chip',n?`${n}秒`:'なし',()=>{ store.timer=n; keepStore(); camUi(); },timer()===n))]);
-  $('sound').textContent=soundOn()?'音 オン':'音 オフ'; $('sound').setAttribute('aria-label','シャッター音'); $('sound').setAttribute('aria-pressed',soundOn());
+  $('soundT').textContent=soundOn()?'音 オン':'音 オフ'; $('sound').setAttribute('aria-label','シャッター音'); $('sound').setAttribute('aria-pressed',soundOn());
 }
 const blip=(freq,len,vol)=>{ if(!soundOn()||!audio) return; const t=audio.currentTime,o=audio.createOscillator(),g=audio.createGain(); o.frequency.value=freq; g.gain.setValueAtTime(vol,t); g.gain.exponentialRampToValueAtTime(.001,t+len); o.connect(g).connect(audio.destination); o.start(t); o.stop(t+len); };
 const click=()=>{ if(!soundOn()||!audio) return; for(const [at,v] of [[0,.5],[.07,.35]]){ const n=audio.sampleRate*.035|0,b=audio.createBuffer(1,n,audio.sampleRate),d=b.getChannelData(0); for(let i=0;i<n;i++) d[i]=(Math.random()*2-1)*(1-i/n)**3*v; const q=audio.createBufferSource(); q.buffer=b; q.connect(audio.destination); q.start(audio.currentTime+at); } };

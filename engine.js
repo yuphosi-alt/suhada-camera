@@ -19,7 +19,7 @@ void main(){ vec3 c=texture(t,v).rgb; vec3 s=vec3(0.); float n=0.;
 const MAXW = 40, MAXE = 8, MAXF = 5;
 const FINAL = `#version 300 es
 precision highp float; in vec2 v; out vec4 o;
-uniform sampler2D src,small,base,m1,m2;
+uniform sampler2D src,small,base,m1,m2,wide;
 uniform vec4 region;      // 出力する範囲 (画像px: x,y,w,h)
 uniform vec4 srcRect;     // srcテクスチャが持つ範囲 (画像px)
 uniform vec2 img; uniform float flip, original;
@@ -27,7 +27,7 @@ uniform vec3 lens; uniform vec2 focus; // レンズ補正, 遠近感補正, 余�
 uniform int nw,ne,nf;
 uniform vec4 wp[${MAXW}]; uniform vec2 wm[${MAXW}]; uniform vec4 we[${MAXE}];
 uniform vec4 faces[${MAXF}]; uniform vec3 tone[${MAXF}];
-uniform float smooth_,keep,white,even_,under,eye,lip,cheek,expo,contrast,sat,warm,sharp,glow,pore;
+uniform float smooth_,keep,white,even_,under,eye,lip,cheek,expo,contrast,sat,warm,sharp,glow,pore,gloss;
 uniform vec3 lipC,cheekC;
 uniform vec4 fgain; uniform vec4 fmix; uniform float famt; // rgbゲイン+黒浮き / 彩度,コントラスト
 const vec3 Y=vec3(.299,.587,.114);
@@ -77,17 +77,21 @@ void main(){
   float pd=skin*pore*(1.-smoothstep(.1,.22,abs(lum(c-b))));
   c-=pd*(min(fine,0.)*.9+max(fine,0.)*.45)*(1.-smooth_*(1.-keep));
   c-=pd*(min(mid,0.)*.9+max(mid,0.)*.4)*(1.-smooth_);
-  vec2 dc=chroma(b)-chroma(t); float red=max(dc.x,0.)*skin*even_;
+  // 頬やおでこの広いムラをならし、もともと光が当たっている所にだけツヤを足す
+  vec3 wd=b-texture(wide,u).rgb; float hl=clamp(lum(wd),0.,.12);
+  c-=skin*even_*.45*mix(vec3(lum(wd)),wd,.4);
+  c+=skin*gloss*hl*1.5*(1.-c);
+  vec2 dc=chroma(b)-chroma(t); float red=max(dc.x-.012,0.)*skin*even_*.8;
   c+=vec3(-red,red*.45,0.);
   float dark=clamp(lum(t)-lum(b),0.,.22);
   c+=k.r*(1.-min(1.,a.g*1.5))*under*dark*.75*t/max(.2,lum(t));
   // もともと明るい肌や明るい部分ほど弱めて、白飛びを防ぐ
   float w=skin*white*mix(.15,1.,clamp((.84-lum(t))/.26,0.,1.))*(1.-.8*smoothstep(.7,.95,lum(b))); vec3 up=1.-pow(max(1.-c,0.),vec3(1.+.55*w)); up=mix(up,vec3(lum(up)),.12*w); up.b+=.012*w; c=up;
-  float pale=1.-smoothstep(.08,.2,chroma(t).x); c+=skin*glow*(.4+1.1*pale)*vec3(.17,.045,.0)*(1.-c);
+  float pale=1.-smoothstep(.08,.2,chroma(t).x); c+=skin*glow*(.4+1.1*pale)*mix(vec3(.13,.0,.035),vec3(.17,.045,.0),pale)*(1.-c);
   c+=k.b*eye*(fine*.9+c*(1.-c)*.35);
   c=mix(c,lipC*(.3+1.15*lum(c)),a.b*lip*.6);
   c=mix(c,c*mix(vec3(1.),cheekC,.6)+.02,k.g*cheek*skin);
-  c+=sharp*.8*fine*(1.-skin*.5);
+  c+=sharp*1.1*fine*(1.-skin*.9)*smoothstep(.006,.03,abs(lum(fine))); // 目、眉、髪だけ。ざらつきは強めない
   c=expo>0.?1.-pow(max(1.-c,0.),vec3(exp2(expo))):c*exp2(expo); c+=vec3(.06,.008,-.06)*warm;
   c=clamp(c,0.,1.); vec3 S=c*c*(3.-2.*c); c=contrast>=0.?mix(c,S,contrast):mix(c,vec3(.5),-contrast*.4);
   c=mix(vec3(lum(c)),c,1.+sat);
@@ -199,6 +203,9 @@ export class Engine{
     this.pass(this.pBi,'small','tmp',r2*px1[0],0); this.pass(this.pBi,'tmp','base',0,r2*px1[1]);
     this.pass(this.pBi,'base','tmp',r2*.6*px1[0],0); this.pass(this.pBi,'tmp','base',0,r2*.6*px1[1]);
     this.drop('tmp');
+    const q=.25,Q={w:Math.max(1,Math.round(W*q)),h:Math.max(1,Math.round(H*q))},r3=size*k*.17;
+    this.put('wt',Q,this.half); this.put('wide',Q,this.half);
+    this.pass(this.pBi,'base','wt',r3/W,0); this.pass(this.pBi,'wt','wide',0,r3/H); this.drop('wt');
   }
   masks(F,size){
     const {w,h}=this,k=Math.min(1,1200/Math.max(w,h)),W=Math.round(w*k),H=Math.round(h*k);
@@ -251,7 +258,7 @@ export class Engine{
   // region を target(null=画面) に描く。tex はその範囲をふくむソース
   draw(s,region,view,tex,rect,original=false,flip=true){
     const gl=this.gl,P=this.pFin,u=P.u; gl.viewport(...view); gl.useProgram(P.p);
-    [tex,'small','base','m1','m2'].forEach((n,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,this.tex[n].t); gl.uniform1i(u(['src','small','base','m1','m2'][i]),i); });
+    [tex,'small','base','m1','m2','wide'].forEach((n,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,this.tex[n].t); gl.uniform1i(u(['src','small','base','m1','m2','wide'][i]),i); });
     const N=this.lens(s); gl.uniform3f(u('lens'),N.k,N.p,N.z); gl.uniform2f(u('focus'),...N.f);
     const W=this.warps(s), f=(n,x)=>gl.uniform1f(u(n),x);
     gl.uniform4f(u('region'),...region); gl.uniform4f(u('srcRect'),...rect); gl.uniform2f(u('img'),this.w,this.h);
@@ -261,7 +268,7 @@ export class Engine{
     if(W.e.length) gl.uniform4fv(u('we'),W.e);
     if(this.geo.length){ gl.uniform4fv(u('faces'),this.geo.flatMap(g=>g.box)); gl.uniform3fv(u('tone'),this.geo.flatMap(g=>g.tone)); }
     f('smooth_',s.smooth); f('keep',s.keep); f('white',s.white); f('even_',s.even); f('under',s.under); f('eye',s.eye); f('lip',s.lip); f('cheek',s.cheek);
-    f('expo',s.expo*.8); f('contrast',s.contrast*.6); f('sat',s.sat*.6); f('warm',s.warm); f('sharp',s.sharp); f('glow',s.glow); f('pore',s.pore);
+    f('expo',s.expo*.8); f('contrast',s.contrast*.6); f('sat',s.sat*.6); f('warm',s.warm); f('sharp',s.sharp); f('glow',s.glow); f('pore',s.pore); f('gloss',s.gloss);
     const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
     gl.uniform3f(u('lipC'),...rgb(s.lipColor)); gl.uniform3f(u('cheekC'),1,.62,.62);
     const F=FILTERS[s.filter]||FILTERS.none; gl.uniform4f(u('fgain'),...F.g); gl.uniform4f(u('fmix'),...F.m,0,0); f('famt',s.filter==='none'?0:s.famt);
@@ -277,6 +284,14 @@ export class Engine{
   screen(s,region,original,rect){
     const gl=this.gl; gl.bindFramebuffer(gl.FRAMEBUFFER,null);
     this.draw(s,region,[0,0,this.canvas.width,this.canvas.height],rect?'detail':'view',rect||[0,0,this.w,this.h],original);
+  }
+  // 顔のまわりの小さな見本
+  thumb(s,w,h,c=document.createElement('canvas')){
+    const gl=this.gl,g=this.geo.slice().sort((a,b)=>b.size-a.size)[0]; let H=g?Math.min(this.h,g.box[3]*2*1.5):this.h,W=H*w/h; if(W>this.w){ W=this.w; H=W*h/w; }
+    const x=Math.min(this.w-W,Math.max(0,(g?g.box[0]:this.w/2)-W/2)),y=Math.min(this.h-H,Math.max(0,(g?g.box[1]-g.box[3]*.12:this.h/2)-H/2));
+    this.put('out',{w,h}); gl.bindFramebuffer(gl.FRAMEBUFFER,this.fbo); gl.framebufferTexture2D(gl.FRAMEBUFFER,gl.COLOR_ATTACHMENT0,gl.TEXTURE_2D,this.tex.out.t,0);
+    this.draw(s,[x,y,W,H],[0,0,w,h],'view',[0,0,this.w,this.h],false,false);
+    c.width=w; c.height=h; const d=new ImageData(w,h,{colorSpace:this.space}); gl.readPixels(0,0,w,h,gl.RGBA,gl.UNSIGNED_BYTE,new Uint8Array(d.data.buffer)); c.getContext('2d',{colorSpace:this.space}).putImageData(d,0,0); this.drop('out'); return c;
   }
   // 元の解像度で書き出す。1024pxのタイルごとに処理するのでスマホのメモリでも足りる
   async export(s,type,quality,onprogress){
