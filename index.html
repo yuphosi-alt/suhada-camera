@@ -212,15 +212,23 @@ $('cmp').addEventListener('keydown',e=>{ if(e.key===' '||e.key==='Enter'){ e.pre
 $('cmp').addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---- 操作 ----
-const same=(a,b)=>Object.keys(ZERO).every(k=>a[k]===b[k]), plain=({spots,...o})=>o;
+const same=(a,b)=>Object.keys(ZERO).every(k=>a[k]===b[k]), plain=({spots,look,deg,...o})=>o;
 const commit=()=>{ if(at>=0&&same(hist[at],S)&&hist[at].spots===S.spots) return; hist=hist.slice(0,at+1); hist.push({...S}); at=hist.length-1; ui(); };
-const go=n=>{ if(n<0||n>=hist.length) return; at=n; S={...hist[at]}; if(eng.setSpots(S.spots)) rect=null; ui(); paint(); settle(); };
+const go=n=>{ if(n<0||n>=hist.length) return; at=n; S={...hist[at]}; if(S.look&&S.look!=='off'&&S.deg!==deg(S.look)) setDeg(S.look,S.deg); if(eng.setSpots(S.spots)) rect=null; ui(); paint(); settle(); };
 const AUTO={k:.16,p:.04}; // 以前のアプリの「インカメ自動」と同じ値
 // 明るい写真では、おまかせの明るさを自動で控えめにする
 const fit1=(o,e=eng)=>o.expo?{...o,expo:Math.round(o.expo*(e?.room??1)*100)/100}:o;
+// おまかせの仕上がりごとの度合い。1が標準で、選んだ度合いは次の写真でも使う
+const base=id=>id==='mine'?store.mine:PRESETS[id][1], deg=id=>store.deg?.[id]??1;
+const setDeg=(id,d)=>{ store.deg={...store.deg,[id]:d}; keepStore(); thumbs.delete('p-'+id); };
+const recipe=(id,d=deg(id),e=eng)=>{ const o=fit1(base(id),e),q={};
+  for(const k in ZERO){ if(!(k in o)||k==='k'||k==='p'||k==='bg') continue; const z=k==='famt'?0:ZERO[k]; q[k]=typeof z!=='number'||(k==='famt'&&(o.filter??'none')==='none')?o[k]:Math.min(1,Math.max(-1,z+(o[k]-z)*d)); if(k==='keep') q[k]=Math.max(0,q[k]); }
+  return q; };
+// 度合いを動かしても、自分で変えた項目はそのまま残す
+const scale=d=>{ const a=recipe(S.look,S.deg),b=recipe(S.look,d); for(const k in b) if(S[k]===a[k]) S[k]=b[k]; S.deg=d; };
 // おまかせを選び直しても、ゆがみ・背景・シミ消しは残す。「加工なし」だけは全部戻す
 const own=()=>({k:S.k,p:S.p,bg:S.bg,spots:S.spots});
-const apply=(o,off)=>{ S={...ZERO,...o,...(off?{spots:[]}:own())}; if(eng.setSpots(S.spots)) rect=null; commit(); paint(); settle(); };
+const apply=id=>{ S={...ZERO,...recipe(id),...(id==='off'?{spots:[]}:own()),look:id,deg:deg(id)}; if(eng.setSpots(S.spots)) rect=null; commit(); paint(); settle(); };
 const btn=(cls,text,fn,on)=>{ const b=document.createElement('button'); b.className=cls; b.textContent=text; if(on!==undefined) b.setAttribute('aria-pressed',on); b.addEventListener('click',fn); return b; };
 const swap=(box,els)=>{ const x=box.scrollLeft,i=[...box.children].indexOf(document.activeElement); box.replaceChildren(...els); box.scrollLeft=x; if(i>=0) box.children[i]?.focus({preventScroll:true}); };
 // 絵のついた項目。まわりの輪が効き具合
@@ -232,21 +240,20 @@ lens:'<circle cx="12" cy="12" r="8"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',
 k:'<path d="M5 5c3-1.500 11-1.500 14 0 1.500 3 1.500 11 0 14-3 1.500-11 1.500-14 0-1.500-3-1.500-11 0-14zM12 4v16M4 12h16"/>',p:'<path d="M8 6h8l4 12H4zM12 6v12M6 12h12"/>',
 lip:'<path d="M3 12c4-5 7-5 9-3 2-2 5-2 9 3-5 8-13 8-18 0zM3 12c6 1.500 12 1.500 18 0"/>',cheek:'<circle cx="12" cy="12" r="8"/><path d="M7.500 14h1M15.500 14h1M10 16.500c1.300.8 2.700.8 4 0"/>',
 expo:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',contrast:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',sat:'<circle cx="12" cy="9" r="5"/><circle cx="8.500" cy="15" r="5"/><circle cx="15.500" cy="15" r="5"/>',warm:'<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/>',sharp:'<path d="M12 4l8 15H4zM12 4v15"/>'};
-const val=k=>k==='spot'?store.spot??.35:S[k];
+const val=k=>k==='deg'?S.deg:k==='spot'?store.spot??.35:S[k];
 const ring=(k,max)=>Math.round(Math.abs(val(k))*100/(max||100)*100);
 const tool=(k,name,v,fn,on)=>{ const b=btn('tool','',fn,on??v>0); b.innerHTML=`<i><svg viewBox="0 0 24 24">${ICON[k]}</svg></i>`; b.firstChild.style.setProperty('--v',v); b.append(name); return b; };
 // 自分の写真で見せる仕上がり見本
 const thumbs=new Map();
 const thumb=(id,name,s,fn,on)=>{ const b=btn('thumb','',fn,on); if(ready){ if(!thumbs.has(id)) thumbs.set(id,eng.thumb(s,216,258)); b.append(thumbs.get(id)); } else b.append(document.createElement('canvas')); b.append(name); return b; };
 const track=()=>{ const r=$('amt'),lo=+r.min,w=r.max-lo,z=(0-lo)/w*100,v=(r.value-lo)/w*100; r.style.setProperty('--from',Math.min(z,v)+'%'); r.style.setProperty('--to',Math.max(z,v)+'%'); };
-const active=()=>tab==='auto'?null:tab==='filter'?(S.filter==='none'?null:['famt','効き具合']):TABS[tab].find(t=>t[0]===cur[tab]);
+const active=()=>tab==='auto'?(!S.look||S.look==='off'?null:['deg','度合い',0,150]):tab==='filter'?(S.filter==='none'?null:['famt','効き具合']):TABS[tab].find(t=>t[0]===cur[tab]);
 function ui(){
   swap($('tabs'),Object.entries(TABS).map(([k,v])=>{ const b=btn('',v[0],()=>{ if(k==='filter') for(const i of [...thumbs.keys()]) if(i.startsWith('f-')) thumbs.delete(i); tab=k; $('tools').scrollLeft=0; ui(); if(k==='bg') cutout(); if(k==='spot') toast('消したいニキビやシミをタップしてください。2本の指で拡大できます。',4500); }); b.setAttribute('role','tab'); b.setAttribute('aria-selected',tab===k); return b; }));
   const T=$('tools');
   if(tab==='auto'){
-    const none={k:0,p:0,bg:0}, is=o=>same({...S,...none},{...ZERO,...o,...none}), L=Object.entries(PRESETS).map(([k,[n,o]])=>thumb('p-'+k,n,{...ZERO,...fit1(o)},()=>apply(fit1(o),k==='off'),is(fit1(o))&&(k!=='off'||(!S.k&&!S.p&&!S.bg&&!S.spots.length))));
-    if(store.mine) L.push(thumb('p-mine','マイ設定',{...ZERO,...store.mine},()=>apply(store.mine),is(store.mine)));
-    const add=btn('thumb','',()=>{ store.mine=plain(S); keepStore(); thumbs.delete('p-mine'); ui(); toast('「マイ設定」に登録しました。'); }); add.innerHTML='<i><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i>登録'; add.setAttribute('aria-label','今の設定をマイ設定に登録'); L.push(add); swap(T,L);
+    const clean=same(S,ZERO)&&!S.spots.length, L=[...Object.entries(PRESETS).map(([k,v])=>[k,v[0]]),...(store.mine?[['mine','マイ設定']]:[])].map(([k,n])=>thumb('p-'+k,n,{...ZERO,...recipe(k)},()=>apply(k),k==='off'?clean:S.look===k));
+    const add=btn('thumb','',()=>{ store.mine=plain(S); setDeg('mine',1); S.look='mine'; S.deg=1; hist[at]={...S}; ui(); toast('「マイ設定」に登録しました。'); }); add.innerHTML='<i><svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg></i>登録'; add.setAttribute('aria-label','今の設定をマイ設定に登録'); L.push(add); swap(T,L);
   } else if(tab==='filter') swap(T,Object.entries(FILTERS).map(([k,f])=>thumb('f-'+k,f.name,{...S,filter:k,k:0,p:0},()=>{ S.filter=k; commit(); paint(); },S.filter===k)));
   else swap(T,[...(tab==='lens'?[tool('lens',S.k||S.p?'補正オン':'補正オフ',S.k||S.p?100:0,()=>{ S={...S,...(S.k||S.p?{k:0,p:0}:AUTO)}; commit(); paint(); settle(); })]:[]),...TABS[tab].slice(1).map(([k,n,both,max])=>tool(k,n,ring(k,max),()=>{ cur[tab]=k; ui(); },cur[tab]===k))]);
   $('colors').hidden=!(tab==='make'&&cur.make==='lip');
@@ -255,8 +262,8 @@ function ui(){
   if(a){ $('amtL').textContent=a[1]; $('amt').max=a[3]||100; $('amt').min=a[2]?-$('amt').max:0; $('amt').value=Math.round(val(a[0])*100); $('amtO').textContent=$('amt').value; track(); }
   $('undo').disabled=at<=0; $('redo').disabled=at>=hist.length-1;
 }
-$('amt').addEventListener('input',()=>{ const a=active(); if(!a) return; if(a[0]==='spot'){ store.spot=$('amt').value/100; keepStore(); } else S[a[0]]=$('amt').value/100; $('amtO').textContent=$('amt').value; track(); const i=$('tools').querySelector('[aria-pressed=true] i'); if(tab!=='filter'&&tab!=='lens') i?.style.setProperty('--v',ring(a[0],a[3])); paint(); if(rect) settle(); });
-$('amt').addEventListener('change',commit);
+$('amt').addEventListener('input',()=>{ const a=active(); if(!a) return; if(a[0]==='spot'){ store.spot=$('amt').value/100; keepStore(); } else if(a[0]==='deg') scale($('amt').value/100); else S[a[0]]=$('amt').value/100; $('amtO').textContent=$('amt').value; track(); const i=$('tools').querySelector('[aria-pressed=true] i'); if(tab!=='auto'&&tab!=='filter'&&tab!=='lens') i?.style.setProperty('--v',ring(a[0],a[3])); paint(); if(rect) settle(); });
+$('amt').addEventListener('change',()=>{ if(tab==='auto'&&S.look) setDeg(S.look,S.deg); commit(); ui(); });
 $('undo').addEventListener('click',()=>go(at-1)); $('redo').addEventListener('click',()=>go(at+1));
 addEventListener('keydown',e=>{ if($('edit').hidden||!$('done').hidden||!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z') return; e.preventDefault(); go(at+(e.shiftKey?1:-1)); });
 
@@ -287,13 +294,13 @@ async function open(file,camera){
     exif=readExif(await file.slice(0,262144).arrayBuffer()); photoName=(file.name||'').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N}_-]/gu,'')||'photo';
     if(!eng){ eng=new Engine($('gl')); eng.onrestore=()=>{ rect=null; paint(); settle(); }; }
     free(); if(url) URL.revokeObjectURL(url); url=u; eng.load(img,img.naturalWidth,img.naturalHeight);
-    S={...ZERO,...fit1(PRESETS.natural[1]),spots:[]}; hist=[]; at=-1; tab='auto'; thumbs.clear(); ready=true; commit(); view.k=0; fit=1; size(); ok=true;
+    S={...ZERO,...recipe('natural'),spots:[],look:'natural',deg:deg('natural')}; hist=[]; at=-1; tab='auto'; thumbs.clear(); ready=true; commit(); view.k=0; fit=1; size(); ok=true;
     busy('顔を探しています',.2);
     await detector(p=>me===job&&busy('初回の準備をしています',.2+.7*Math.min(1,p)));
     if(me!==job) return; busy('顔を探しています',.95); await new Promise(r=>setTimeout(r,30)); const d=await faceMode('IMAGE'); if(me!==job) return;
     const k=Math.min(1,1280/Math.max(eng.w,eng.h)), r=d.detect(eng.crop(0,0,eng.w,eng.h,Math.round(eng.w*k),Math.round(eng.h*k)));
     faces=r.faceLandmarks.length; eng.setFaces(r.faceLandmarks); rect=null;
-    if(at===0){ S={...S,...fit1(PRESETS.natural[1])}; hist=[{...S}]; } thumbs.clear(); ui(); paint(); settle(); busy();
+    if(at===0){ S={...S,...recipe('natural')}; hist=[{...S}]; } thumbs.clear(); ui(); paint(); settle(); busy();
     if(!faces) toast('顔が見つかりませんでした。明るさと色味の調整は使えます。',6000);
     else if(camera) toast('撮った写真は、保存を押すまで端末に残りません。',5000);
   }catch(e){ console.error(e); if(me!==job) return; busy();
@@ -335,7 +342,7 @@ async function liveStart(){
       if(fence){ if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED&&t-t0<2000) return; gl.deleteSync(fence); fence=null; const cost=t-t0; slow=slow?slow*.7+cost*.3:cost; rest=t+Math.min(120,cost*.4); c.hidden=false;
         if(n>5&&slow>70){ if(limit>400){ limit=Math.round(limit*.7); slow=0; n=0; } else if(slow>300){ liveStop(); toast('この端末では、撮影中の美肌表示を止めました。撮った写真には美肌がかかります。',5000); return; } } }
       if(t<rest||v.readyState<2||!v.videoWidth||v.currentTime===last) return; last=v.currentTime; t0=t;
-      try{ const find=n%2===0, r=find?d.detectForVideo(v,t).faceLandmarks:null; leng.frame(v,limit,r,n%24===0); if(!s||n%24===0) s={...ZERO,...fit1(PRESETS.natural[1],leng),spots:[]};
+      try{ const find=n%2===0, r=find?d.detectForVideo(v,t).faceLandmarks:null; leng.frame(v,limit,r,n%24===0); if(!s||n%24===0) s={...ZERO,...recipe('natural',undefined,leng),spots:[]};
         if(c.width!==leng.w||c.height!==leng.h){ c.width=leng.w; c.height=leng.h; } leng.screen(s,[0,0,leng.w,leng.h],false,null); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); n++;
       }catch(e){ console.warn(e); liveStop(); } };
     step();
