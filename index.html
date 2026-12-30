@@ -220,7 +220,7 @@ $('cmp').addEventListener('keydown',e=>{ if(e.key===' '||e.key==='Enter'){ e.pre
 $('cmp').addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---- 操作 ----
-const same=(a,b)=>Object.keys(ZERO).every(k=>a[k]===b[k]), plain=({spots,skip,turn,look,deg,...o})=>o;
+const same=(a,b)=>Object.keys(ZERO).every(k=>a[k]===b[k]), plain=({spots,skip,kept,turn,look,deg,...o})=>o;
 const commit=()=>{ if(at>=0&&same(hist[at],S)&&hist[at].spots===S.spots&&hist[at].skip===S.skip&&hist[at].turn===S.turn) return; hist=hist.slice(0,at+1); hist.push({...S}); at=hist.length-1; ui(); };
 const go=n=>{ if(n<0||n>=hist.length) return; at=n; S={...hist[at]}; if(S.look&&S.look!=='off'&&S.deg!==deg(S.look)) setDeg(S.look,S.deg); if(S.turn!==eng.turn) faceTo(); else if(eng.setSpots(S.spots)) rect=null; ui(); paint(); settle(); };
 // 向きを変えたあとの表示をそろえる
@@ -235,8 +235,8 @@ async function rotate(){
       const was=facesBy[S.turn]; facesBy[t]=L&&L.length>=was.length?L:was.map(f=>f.map(p=>({...p,x:1-p.y,y:p.x}))); // 見失ったら前の位置を回して使う
     }
     // 外していた人を、回したあとの同じ人に引き継ぐ
-    const skip=(S.skip||[]).map(i=>{ const p=facesBy[S.turn][i][1],d=f=>Math.hypot(f[1].x-(1-p.y),f[1].y-p.x); return facesBy[t].reduce((b,f,j,A)=>d(f)<d(A[b])?j:b,0); });
-    const a=S.look?recipe(S.look,S.deg):null; S={...S,turn:t,skip:[...new Set(skip)],spots:S.spots.map(([x,y,r])=>[h-y,x,r])}; faceTo();
+    const same2=l=>(l||[]).map(i=>{ const p=facesBy[S.turn][i][1],d=f=>Math.hypot(f[1].x-(1-p.y),f[1].y-p.x); return facesBy[t].reduce((b,f,j,A)=>d(f)<d(A[b])?j:b,0); });
+    const a=S.look?recipe(S.look,S.deg):null; const to=o=>({...o,skip:[...new Set(same2(o.skip))],spots:o.spots.map(([x,y,r])=>[h-y,x,r])}); S={...to(S),turn:t,...(S.kept?{kept:to(S.kept)}:{})}; faceTo();
     if(a){ const b=recipe(S.look,S.deg); for(const k in b) if(S[k]===a[k]) S[k]=b[k]; } // 顔が見つかって明るさの余地が変わったとき
     commit(); paint(); settle();
   } finally{ turning=false; }
@@ -254,7 +254,12 @@ const recipe=(id,d=deg(id),e=eng)=>{ const o=fit1(base(id),e),q={}; if(id!=='min
 const scale=d=>{ const a=recipe(S.look,S.deg),b=recipe(S.look,d); for(const k in b) if(S[k]===a[k]) S[k]=b[k]; S.deg=d; };
 // おまかせを選び直しても、ゆがみ・背景・シミ消しは残す。「加工なし」だけは全部戻す
 const own=()=>({k:S.k,p:S.p,long:S.long,bg:S.bg,spots:S.spots,skip:S.skip});
-const apply=id=>{ S={...ZERO,...recipe(id),turn:S.turn,...(id==='off'?{spots:[]}:own()),look:id,deg:deg(id)}; if(eng.setSpots(S.spots)) rect=null; commit(); paint(); settle(); };
+const apply=id=>{ 
+  // 「加工なし」で外したものは S.kept に取っておき、ほかの仕上がりに戻したときに元へ戻す。外したあとに自分で変えた項目はそちらを使う
+  let k=own(); const used=o=>o.k||o.p||o.long||o.bg||o.spots.length||o.skip?.length;
+  if(id==='off'){ const kept=S.look!=='off'||used(k)?{...S.kept,...k}:S.kept; for(const n of ['k','p','long','bg']) if(S[n]) last[n]=S[n]; if(S.spots.length) last.spot=S.spots; k={spots:[],kept}; }
+  else if(S.look==='off'&&S.kept){ const o=S.kept; for(const n of ['k','p','long','bg']) k[n]=k[n]||o[n]; if(!k.spots.length) k.spots=o.spots; if(!k.skip?.length) k.skip=o.skip; }
+  S={...ZERO,...recipe(id),turn:S.turn,...k,look:id,deg:deg(id)}; if(eng.setSpots(S.spots)) rect=null; commit(); paint(); settle(); };
 const btn=(cls,text,fn,on)=>{ const b=document.createElement('button'); b.className=cls; b.textContent=text; if(on!==undefined) b.setAttribute('aria-pressed',on); b.addEventListener('click',fn); return b; };
 const swap=(box,els)=>{ const x=box.scrollLeft,i=[...box.children].indexOf(document.activeElement); box.replaceChildren(...els); box.scrollLeft=x; if(i>=0) box.children[i]?.focus({preventScroll:true}); };
 // 絵のついた項目。まわりの輪が効き具合
