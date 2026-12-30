@@ -49,6 +49,7 @@ h1 em{display:block;font:italic 400 clamp(64px,20vw,96px)/1 var(--serif);letter-
 #mark{position:absolute;border:2px solid #fff;border-radius:50%;box-shadow:0 0 0 1.500px var(--rose);opacity:0;pointer-events:none}
 .tag{position:absolute;left:12px;bottom:12px;padding:3px 12px;border-radius:14px;background:#fffffFe0;font-size:13px;pointer-events:none}
 #cmp{position:absolute;right:12px;bottom:12px;background:#fffffFe0;font-size:13px;display:flex;align-items:center;gap:6px;padding:0 14px;touch-action:none}
+#turn{position:absolute;right:12px;top:12px;background:#fffffFe0;font-size:13px;display:flex;align-items:center;gap:6px;padding:0 14px}#turn svg{width:18px;height:18px}#turn:active{background:var(--blush)}
 #cmp svg{width:18px;height:18px}#cmp:active{background:var(--blush)}
 .panel{padding:6px 0 8px;width:min(100%,720px);margin:auto}
 .slide{display:grid;grid-template-columns:6.5em minmax(0,1fr) 1.9em;align-items:center;gap:12px;padding:0 24px;min-height:46px;font-size:14px}
@@ -125,7 +126,7 @@ input[type=range]::-moz-range-thumb{width:23px;height:23px;border-radius:50%;bac
     <button id="redo" aria-label="やり直す"><svg viewBox="0 0 24 24"><path d="M15 5l5 5-5 5M20 10H10a5 5 0 0 0 0 10h3"/></svg></button>
     <span class="sp"></span><button id="save">保存</button>
   </header>
-  <div id="stage"><canvas id="gl" role="img" aria-label="編集中の写真"></canvas><span id="mark"></span><span class="tag" id="zoom"></span><button id="cmp" aria-label="押しているあいだ加工前を表示"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 6h5v12H4zM15 6h5v12h-5z"/></svg>長押しで加工前</button>
+  <div id="stage"><canvas id="gl" role="img" aria-label="編集中の写真"></canvas><span id="mark"></span><span class="tag" id="zoom"></span><button id="turn" aria-label="右に90度回転"><svg viewBox="0 0 24 24"><path d="M19 12a7 7 0 1 1-2.500-5.400M17 3v4h-4"/></svg>回転</button><button id="cmp" aria-label="押しているあいだ加工前を表示"><svg viewBox="0 0 24 24"><path d="M12 3v18M4 6h5v12H4zM15 6h5v12h-5z"/></svg>長押しで加工前</button>
     <div id="busy" hidden><span id="busyT" role="status"></span><div><i id="busyB"></i></div></div></div>
   <div class="panel">
     <div class="slide" id="slide"><label for="amt" id="amtL"></label><input type="range" id="amt" step="1"><output id="amtO" for="amt"></output></div>
@@ -156,14 +157,18 @@ input[type=range]::-moz-range-thumb{width:23px;height:23px;border-radius:50%;bac
 <div id="toast" role="status" hidden></div>
 
 <script type="module">
-import {Engine,FILTERS,detector,faceMode,person,readExif,writeExif} from './engine.js?v=5';
+import {Engine,FILTERS,detector,faceMode,person,readExif,writeExif} from './engine.js?v=7';
 const $=i=>document.getElementById(i);
-const ZERO={k:0,p:0,glow:0,pore:0,gloss:0,teeth:0,bg:0,smooth:0,keep:1,white:0,even:0,under:0,eye:0,big:0,slim:0,nose:0,lip:0,cheek:0,expo:0,contrast:0,sat:0,warm:0,sharp:0,filter:'none',famt:.7,lipColor:'#d2495a'};
+const ZERO={k:0,p:0,glow:0,pore:0,gloss:0,teeth:0,bg:0,smooth:0,keep:1,white:0,even:0,under:0,eye:0,big:0,slim:0,nose:0,lip:0,cheek:0,expo:0,contrast:0,sat:0,warm:0,shadow:0,high:0,tint:0,sharp:0,filter:'none',famt:.7,lipColor:'#d2495a'};
+// iPhoneの写真編集でよく紹介される人物向けの組み合わせを、弱めにそろえたもの。
+// 暗い所を中心に持ち上げ、コントラスト・彩度・暖かみを少し下げ、色合いを少しピンクへ。明るい所は上げない
+const TONE={expo:.25,shadow:.45,contrast:-.15,sat:-.05,warm:-.2,tint:.15};
 const PRESETS={
   off:['加工なし',{}],
-  natural:['自然',{smooth:.5,pore:.45,gloss:.35,white:.16,glow:.25,even:.4,under:.35,eye:.15,teeth:.25,sharp:.18,expo:.12}],
-  bright:['明るめ',{smooth:.55,pore:.5,gloss:.45,white:.34,glow:.35,even:.45,under:.45,eye:.2,teeth:.35,sharp:.2,expo:.24}],
-  clear:['しっかり',{smooth:.8,pore:.75,keep:.85,gloss:.55,white:.38,glow:.5,even:.6,under:.65,eye:.28,teeth:.5,sharp:.25,expo:.18}],
+  light:['明るさだけ',{...TONE}],
+  natural:['自然',{...TONE,smooth:.45,pore:.45,gloss:.3,white:.1,glow:.25,even:.45,under:.45,eye:.1,teeth:.2,sharp:.2}],
+  bright:['明るめ',{...TONE,expo:.45,shadow:.65,contrast:-.2,smooth:.45,pore:.45,gloss:.35,white:.15,glow:.3,even:.45,under:.5,eye:.1,teeth:.25,sharp:.2}],
+  clear:['しっかり',{...TONE,smooth:.8,pore:.8,gloss:.4,white:.2,glow:.35,even:.7,under:.75,eye:.2,teeth:.4,sharp:.25}],
 };
 // [キー, 名前, 両方向か]
 const TABS={
@@ -173,14 +178,14 @@ const TABS={
   face:['目と輪郭',['eye','目の輝き'],['big','目の大きさ'],['slim','フェイスライン'],['nose','小鼻']],
   make:['メイク',['lip','リップ'],['cheek','チーク'],['teeth','歯の白さ']],
   bg:['背景',['bg','背景ぼかし']],
-  color:['色味',['expo','明るさ',1],['contrast','コントラスト',1],['sat','鮮やかさ',1],['warm','暖かさ',1],['sharp','くっきり']],
+  color:['色味',['expo','明るさ',1],['shadow','シャドウ',1],['high','ハイライト',1],['contrast','コントラスト',1],['sat','鮮やかさ',1],['warm','暖かさ',1],['tint','色合い',1],['sharp','くっきり']],
   filter:['フィルター'],
-  lens:['ゆがみ',['k','レンズ',1,35],['p','遠近感',1,30]],
+  lens:['ゆがみ',['k','レンズ',1,20],['p','遠近感',1,12]],
 };
 const LIPS=['#d2495a','#c8203f','#b5484a','#e0705f','#c65a80','#8e2f3f'];
 let store={}; try{ store=JSON.parse(localStorage.getItem('suhada')||'{}'); }catch{}
 const keepStore=()=>{ try{ localStorage.setItem('suhada',JSON.stringify(store)); }catch{} };
-let eng,S={...ZERO,spots:[]},hist=[],at=-1,tab='auto',cur={skin:'smooth',face:'eye',spot:'spot',bg:'bg',lens:'k',make:'lip',color:'expo'},view={x:0,y:0,k:1},fit=1,rect=null,comparing=false,ready=false,exif=null,photoName='',url=null,out=null,job=0,faces=0;
+let eng,facesBy={},turning=false,S={...ZERO,spots:[],turn:0},hist=[],at=-1,tab='auto',cur={skin:'smooth',face:'eye',spot:'spot',bg:'bg',lens:'k',make:'lip',color:'expo'},view={x:0,y:0,k:1},fit=1,rect=null,comparing=false,ready=false,exif=null,photoName='',url=null,out=null,job=0,faces=0;
 
 const toast=(t,ms=3600)=>{ $('toast').textContent=t; $('toast').hidden=false; clearTimeout(toast.t); toast.t=setTimeout(()=>$('toast').hidden=true,ms); };
 const busy=(t,p)=>{ $('busy').hidden=!t; if(t){ $('busyT').textContent=t; $('busyB').style.width=(p*100|0)+'%'; } };
@@ -213,23 +218,41 @@ $('cmp').addEventListener('keydown',e=>{ if(e.key===' '||e.key==='Enter'){ e.pre
 $('cmp').addEventListener('contextmenu',e=>e.preventDefault());
 
 // ---- 操作 ----
-const same=(a,b)=>Object.keys(ZERO).every(k=>a[k]===b[k]), plain=({spots,skip,look,deg,...o})=>o;
-const commit=()=>{ if(at>=0&&same(hist[at],S)&&hist[at].spots===S.spots&&hist[at].skip===S.skip) return; hist=hist.slice(0,at+1); hist.push({...S}); at=hist.length-1; ui(); };
-const go=n=>{ if(n<0||n>=hist.length) return; at=n; S={...hist[at]}; if(S.look&&S.look!=='off'&&S.deg!==deg(S.look)) setDeg(S.look,S.deg); if(eng.setSpots(S.spots)) rect=null; ui(); paint(); settle(); };
+const same=(a,b)=>Object.keys(ZERO).every(k=>a[k]===b[k]), plain=({spots,skip,turn,look,deg,...o})=>o;
+const commit=()=>{ if(at>=0&&same(hist[at],S)&&hist[at].spots===S.spots&&hist[at].skip===S.skip&&hist[at].turn===S.turn) return; hist=hist.slice(0,at+1); hist.push({...S}); at=hist.length-1; ui(); };
+const go=n=>{ if(n<0||n>=hist.length) return; at=n; S={...hist[at]}; if(S.look&&S.look!=='off'&&S.deg!==deg(S.look)) setDeg(S.look,S.deg); if(S.turn!==eng.turn) faceTo(); else if(eng.setSpots(S.spots)) rect=null; ui(); paint(); settle(); };
+// 向きを変えたあとの表示をそろえる
+const faceTo=()=>{ eng.setTurn(S.turn,facesBy[S.turn],S.spots); faces=facesBy[S.turn].length; thumbs.clear(); delete last.spot; rect=null; view.k=0; fit=1; size(); };
+// 右へ90度回す。元の写真の画素は並べ替えるだけで、作り直さない。顔はその向きで探し直す
+async function rotate(){
+  if(!ready||turning||!$('busy').hidden) return; turning=true; const me=job,t=(S.turn+1)%4,h=eng.h;
+  try{
+    if(!facesBy[t]){
+      const k=Math.min(1,1280/Math.max(eng.w,eng.h)),a=eng.crop(0,0,eng.w,eng.h,Math.round(eng.w*k),Math.round(eng.h*k)),c=document.createElement('canvas'),g=c.getContext('2d'); c.width=a.height; c.height=a.width; g.translate(c.width,0); g.rotate(Math.PI/2); g.drawImage(a,0,0);
+      let L=null; try{ const d=await faceMode('IMAGE'); if(me!==job) return; L=d.detect(c).faceLandmarks; }catch(e){ console.warn(e); } if(me!==job) return;
+      const was=facesBy[S.turn]; facesBy[t]=L&&L.length>=was.length?L:was.map(f=>f.map(p=>({...p,x:1-p.y,y:p.x}))); // 見失ったら前の位置を回して使う
+    }
+    // 外していた人を、回したあとの同じ人に引き継ぐ
+    const skip=(S.skip||[]).map(i=>{ const p=facesBy[S.turn][i][1],d=f=>Math.hypot(f[1].x-(1-p.y),f[1].y-p.x); return facesBy[t].reduce((b,f,j,A)=>d(f)<d(A[b])?j:b,0); });
+    const a=S.look?recipe(S.look,S.deg):null; S={...S,turn:t,skip:[...new Set(skip)],spots:S.spots.map(([x,y,r])=>[h-y,x,r])}; faceTo();
+    if(a){ const b=recipe(S.look,S.deg); for(const k in b) if(S[k]===a[k]) S[k]=b[k]; } // 顔が見つかって明るさの余地が変わったとき
+    commit(); paint(); settle();
+  } finally{ turning=false; }
+}
 const AUTO={k:.16,p:.04}; // 以前のアプリの「インカメ自動」と同じ値
 // 明るい写真では、おまかせの明るさを自動で控えめにする
-const fit1=(o,e=eng)=>o.expo?{...o,expo:Math.round(o.expo*(e?.room??1)*100)/100}:o;
+const fit1=(o,e=eng)=>({...o,...(o.expo?{expo:o.expo*Math.min(1.2,e?.room??1)}:{})});
 // おまかせの仕上がりごとの度合い。1が標準で、選んだ度合いは次の写真でも使う
-const base=id=>id==='mine'?store.mine:PRESETS[id][1], deg=id=>store.deg?.[id]??1;
+const base=id=>id==='mine'?store.mine:PRESETS[id][1], deg=id=>Math.min(1,store.deg?.[id]??1);
 const setDeg=(id,d)=>{ store.deg={...store.deg,[id]:d}; keepStore(); thumbs.delete('p-'+id); };
-const recipe=(id,d=deg(id),e=eng)=>{ const o=fit1(base(id),e),q={};
-  for(const k in ZERO){ if(!(k in o)||k==='k'||k==='p'||k==='bg') continue; const z=k==='famt'?0:ZERO[k]; if(k==='filter'&&!FILTERS[o[k]]){ q[k]='none'; continue; } q[k]=typeof z!=='number'||(k==='famt'&&(o.filter??'none')==='none')?o[k]:Math.min(1,Math.max(-1,z+(o[k]-z)*d)); if(k==='keep') q[k]=Math.max(0,q[k]); }
+const recipe=(id,d=deg(id),e=eng)=>{ const o=fit1(base(id),e),q={}; if(id!=='mine'&&o.warm){ const y=e?.yellow??0; o.warm*=.4+2*y; o.tint*=.5+1.3*y; o.shadow*=Math.min(1,.45+(e?.room??1)); } // 黄色くかぶった写真ほど色を戻し、明るい写真ほど控えめに
+  for(const k in ZERO){ if(!(k in o)||k==='k'||k==='p'||k==='bg') continue; if(typeof o[k]==='number') o[k]=Math.round(o[k]*100)/100; const z=k==='famt'?0:ZERO[k]; if(k==='filter'&&!FILTERS[o[k]]){ q[k]='none'; continue; } q[k]=typeof z!=='number'||(k==='famt'&&(o.filter??'none')==='none')?o[k]:Math.min(1,Math.max(-1,z+(o[k]-z)*d)); if(k==='keep') q[k]=Math.max(0,q[k]); }
   return q; };
 // 度合いを動かしても、自分で変えた項目はそのまま残す
 const scale=d=>{ const a=recipe(S.look,S.deg),b=recipe(S.look,d); for(const k in b) if(S[k]===a[k]) S[k]=b[k]; S.deg=d; };
 // おまかせを選び直しても、ゆがみ・背景・シミ消しは残す。「加工なし」だけは全部戻す
 const own=()=>({k:S.k,p:S.p,bg:S.bg,spots:S.spots,skip:S.skip});
-const apply=id=>{ S={...ZERO,...recipe(id),...(id==='off'?{spots:[]}:own()),look:id,deg:deg(id)}; if(eng.setSpots(S.spots)) rect=null; commit(); paint(); settle(); };
+const apply=id=>{ S={...ZERO,...recipe(id),turn:S.turn,...(id==='off'?{spots:[]}:own()),look:id,deg:deg(id)}; if(eng.setSpots(S.spots)) rect=null; commit(); paint(); settle(); };
 const btn=(cls,text,fn,on)=>{ const b=document.createElement('button'); b.className=cls; b.textContent=text; if(on!==undefined) b.setAttribute('aria-pressed',on); b.addEventListener('click',fn); return b; };
 const swap=(box,els)=>{ const x=box.scrollLeft,i=[...box.children].indexOf(document.activeElement); box.replaceChildren(...els); box.scrollLeft=x; if(i>=0) box.children[i]?.focus({preventScroll:true}); };
 // 絵のついた項目。まわりの輪が効き具合
@@ -240,7 +263,7 @@ eye:'<path d="M3 13c4-6 14-6 18 0-4 6-14 6-18 0z"/><circle cx="12" cy="13" r="2.
 lens:'<circle cx="12" cy="12" r="8"/><path d="M8.500 12l2.500 2.500 4.500-5"/>',spot:'<circle cx="12" cy="12" r="8" stroke-dasharray="3 3.300"/><circle cx="12" cy="12" r="2.500"/>',teeth:'<path d="M8 4c-3 0-4 3-3 6s1 10 3 10 2-6 4-6 2 6 4 6 2-7 3-10 0-6-3-6c-2 0-2 1-4 1s-2-1-4-1z"/>',bg:'<circle cx="12" cy="9" r="3"/><path d="M6 20c0-4 2.500-6 6-6s6 2 6 6"/><path d="M4 5v0M20 5v0M3 11v0M21 11v0M7 3v0M17 3v0" stroke-width="2.600"/>',
 k:'<path d="M5 5c3-1.500 11-1.500 14 0 1.500 3 1.500 11 0 14-3 1.500-11 1.500-14 0-1.500-3-1.500-11 0-14zM12 4v16M4 12h16"/>',p:'<path d="M8 6h8l4 12H4zM12 6v12M6 12h12"/>',
 lip:'<path d="M3 12c4-5 7-5 9-3 2-2 5-2 9 3-5 8-13 8-18 0zM3 12c6 1.500 12 1.500 18 0"/>',cheek:'<circle cx="12" cy="12" r="8"/><path d="M7.500 14h1M15.500 14h1M10 16.500c1.300.8 2.700.8 4 0"/>',
-expo:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',contrast:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',sat:'<circle cx="12" cy="9" r="5"/><circle cx="8.500" cy="15" r="5"/><circle cx="15.500" cy="15" r="5"/>',warm:'<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/>',sharp:'<path d="M12 4l8 15H4zM12 4v15"/>'};
+expo:'<circle cx="12" cy="12" r="4"/><path d="M12 3v2M12 19v2M3 12h2M19 12h2"/>',contrast:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 1 0 16z" fill="currentColor"/>',sat:'<circle cx="12" cy="9" r="5"/><circle cx="8.500" cy="15" r="5"/><circle cx="15.500" cy="15" r="5"/>',shadow:'<circle cx="12" cy="12" r="8"/><path d="M12 4a8 8 0 0 0 0 16z" fill="currentColor"/>',high:'<circle cx="12" cy="12" r="8"/><path d="M13 8h5M13 12h7M13 16h5"/>',tint:'<path d="M12 4c4 5 6 8 6 11a6 6 0 0 1-12 0c0-3 2-6 6-11z"/><path d="M12 5v16a6 6 0 0 0 6-6c0-3-2-6-6-11z" fill="currentColor"/>',warm:'<path d="M10 14V5a2 2 0 0 1 4 0v9a4 4 0 1 1-4 0zM12 9v8"/>',sharp:'<path d="M12 4l8 15H4zM12 4v15"/>'};
 const val=k=>k==='deg'?S.deg:k==='spot'?store.spot??.35:S[k];
 // かかっているかどうか。「質感を残す」は1が何もしない状態、シミ消しは消した数で決まる
 const isOn=k=>k==='spot'?S.spots.length>0:S[k]!==ZERO[k];
@@ -259,7 +282,7 @@ const tool=(k,name,v,fn,on,sel)=>{ const b=btn(sel?'tool cur':'tool','',fn,on); 
 const thumbs=new Map();
 const thumb=(id,name,s,fn,on)=>{ const b=btn('thumb','',fn,on); if(ready){ if(!thumbs.has(id)) thumbs.set(id,eng.thumb(s,216,258)); b.append(thumbs.get(id)); } else b.append(document.createElement('canvas')); b.append(name); return b; };
 const track=()=>{ const r=$('amt'),lo=+r.min,w=r.max-lo,z=(0-lo)/w*100,v=(r.value-lo)/w*100; r.style.setProperty('--from',Math.min(z,v)+'%'); r.style.setProperty('--to',Math.max(z,v)+'%'); };
-const active=()=>tab==='auto'?(!S.look||S.look==='off'?null:['deg','度合い',0,150]):tab==='filter'?(S.filter==='none'?null:['famt','効き具合']):TABS[tab].find(t=>t[0]===cur[tab]);
+const active=()=>tab==='auto'?(!S.look||S.look==='off'?null:['deg','度合い']):tab==='filter'?(S.filter==='none'?null:['famt','効き具合']):TABS[tab].find(t=>t[0]===cur[tab]);
 // 何人か写っているとき、フェイスラインをかける人を選ぶ。S.skip はかけない人の番号
 function whoRow(){
   const l=document.createElement('span'); l.className='lead'; l.textContent='かける人';
@@ -285,7 +308,7 @@ function ui(){
 }
 $('amt').addEventListener('input',()=>{ const a=active(); if(!a) return; if(a[0]==='spot'){ store.spot=$('amt').value/100; keepStore(); } else if(a[0]==='deg') scale($('amt').value/100); else S[a[0]]=$('amt').value/100; $('amtO').textContent=$('amt').value; track(); const b=$('tools').querySelector('.cur'); if(b){ b.firstChild.style.setProperty('--v',ring(a[0],a[3])); b.setAttribute('aria-pressed',isOn(a[0])); } paint(); if(rect) settle(); });
 $('amt').addEventListener('change',()=>{ const o=active()?.[0]; if(o in ZERO&&S[o]===ZERO[o]&&hist[at]?.[o]!==ZERO[o]) last[o]=hist[at][o]; if(tab==='auto'&&S.look) setDeg(S.look,S.deg); commit(); ui(); });
-$('undo').addEventListener('click',()=>go(at-1)); $('redo').addEventListener('click',()=>go(at+1));
+$('turn').addEventListener('click',rotate); $('undo').addEventListener('click',()=>go(at-1)); $('redo').addEventListener('click',()=>go(at+1));
 addEventListener('keydown',e=>{ if($('edit').hidden||!$('done').hidden||!(e.metaKey||e.ctrlKey)||e.key.toLowerCase()!=='z') return; e.preventDefault(); go(at+(e.shiftKey?1:-1)); });
 
 // タップした所を消す
@@ -305,7 +328,8 @@ async function cutout(){
 }
 
 // ---- 読み込み ----
-async function open(file,camera){
+// 開いた直後は明るさと色味だけ。「美肌 オン」で撮ったときだけ、画面で見えていた「自然」から始める
+async function open(file,camera,look='light'){
   if(!file) return; const me=++job; let ok=false;
   $('toast').hidden=true; $('home').hidden=true; $('edit').hidden=false; $('done').hidden=true; ready=false; busy('写真を開いています',.1);
   try{
@@ -315,13 +339,13 @@ async function open(file,camera){
     exif=readExif(await file.slice(0,262144).arrayBuffer()); photoName=(file.name||'').replace(/\.[^.]+$/,'').replace(/[^\p{L}\p{N}_-]/gu,'')||'photo';
     if(!eng){ eng=new Engine($('gl')); eng.onrestore=()=>{ rect=null; paint(); settle(); }; }
     free(); if(url) URL.revokeObjectURL(url); url=u; eng.load(img,img.naturalWidth,img.naturalHeight);
-    S={...ZERO,...recipe('natural'),spots:[],look:'natural',deg:deg('natural')}; hist=[]; at=-1; last={}; tab='auto'; thumbs.clear(); ready=true; commit(); view.k=0; fit=1; size(); ok=true;
+    S={...ZERO,...recipe(look),spots:[],turn:0,look,deg:deg(look)}; hist=[]; at=-1; last={}; facesBy={0:[]}; tab='auto'; thumbs.clear(); ready=true; commit(); view.k=0; fit=1; size(); ok=true;
     busy('顔を探しています',.2);
     await detector(p=>me===job&&busy('初回の準備をしています',.2+.7*Math.min(1,p)));
     if(me!==job) return; busy('顔を探しています',.95); await new Promise(r=>setTimeout(r,30)); const d=await faceMode('IMAGE'); if(me!==job) return;
     const k=Math.min(1,1280/Math.max(eng.w,eng.h)), r=d.detect(eng.crop(0,0,eng.w,eng.h,Math.round(eng.w*k),Math.round(eng.h*k)));
-    faces=r.faceLandmarks.length; eng.setFaces(r.faceLandmarks); rect=null;
-    if(at===0){ S={...S,...recipe('natural')}; hist=[{...S}]; } thumbs.clear(); ui(); paint(); settle(); busy();
+    facesBy={0:r.faceLandmarks}; faces=r.faceLandmarks.length; eng.setFaces(r.faceLandmarks); rect=null;
+    if(at===0){ S={...S,...recipe(look)}; hist=[{...S}]; } thumbs.clear(); ui(); paint(); settle(); busy();
     if(!faces) toast('顔が見つかりませんでした。明るさと色味の調整は使えます。',6000);
     else if(camera) toast('撮った写真は、保存を押すまで端末に残りません。',5000);
   }catch(e){ console.error(e); if(me!==job) return; busy();
@@ -391,7 +415,7 @@ async function snap(){
   const c=document.createElement('canvas'); c.width=v.videoWidth; c.height=v.videoHeight; c.getContext('2d').drawImage(v,0,0); click();
   if(!matchMedia('(prefers-reduced-motion: reduce)').matches) $('flash').animate([{opacity:.9},{opacity:0}],{duration:220});
   try{ const b=await new Promise(r=>c.toBlob(r,'image/jpeg',.98)); c.width=c.height=0; if(!b) throw new Error('encode'); const d=new Date(),p=n=>String(n).padStart(2,'0');
-    camClose(); open(new File([b],`suhada_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`,{type:'image/jpeg'}),true);
+    camClose(); open(new File([b],`suhada_${d.getFullYear()}${p(d.getMonth()+1)}${p(d.getDate())}_${p(d.getHours())}${p(d.getMinutes())}${p(d.getSeconds())}.jpg`,{type:'image/jpeg'}),true,liveOn()?'natural':'light');
   }catch(e){ console.error(e); toast('撮影できませんでした。もう一度シャッターを押してください。'); } finally{ shooting=false; }
 }
 $('shoot').addEventListener('click',camStart); $('camBack').addEventListener('click',camClose);

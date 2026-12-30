@@ -43,7 +43,7 @@ uniform int nw,ne,nf;
 uniform vec4 wp[${MAXW}]; uniform vec2 wm[${MAXW}]; uniform vec4 we[${MAXE}];
 uniform int nh; uniform vec4 hc[${MAXF}],hx[${MAXF}]; uniform float hedge; // 小顔: 中心と半径 / 顔の縦軸と強さ / 写真の端で弱める幅
 uniform vec4 faces[${MAXF}]; uniform vec3 tone[${MAXF}];
-uniform float smooth_,keep,white,even_,under,eye,lip,cheek,expo,contrast,sat,warm,sharp,glow,pore,gloss,teeth,bg;
+uniform float smooth_,keep,white,even_,under,eye,lip,cheek,expo,contrast,sat,warm,shadow,high,tint,sharp,glow,pore,gloss,teeth,bg;
 uniform vec3 lipC,cheekC;
 uniform vec4 fgain; uniform vec4 fmix; uniform float famt; // 中間の色味rgb+明るさの持ち上げ / 彩度,コントラスト,黄ばみ取り,黒の淡さ
 const vec3 Y=vec3(.299,.587,.114);
@@ -121,8 +121,13 @@ void main(){
   vec3 tc=mix(vec3(lum(c)),c,.35); c=mix(c,1.-pow(max(1.-tc,0.),vec3(1.35)),tw*.85);
   c+=sharp*1.1*fine*(1.-skin*.9)*smoothstep(.006,.03,abs(lum(fine))); // 目、眉、髪だけ。ざらつきは強めない
   if(bg>0.){ vec4 B=texture(bok,u); c=mix(c,B.rgb,B.a*min(1.,bg*8.)); }
-  c=expo>0.?1.-pow(max(1.-c,0.),vec3(exp2(expo))):c*exp2(expo); c+=vec3(.06,.008,-.06)*warm;
-  c=clamp(c,0.,1.); vec3 S=c*c*(3.-2.*c); c=contrast>=0.?mix(c,S,contrast):mix(c,vec3(.5),-contrast*.4);
+  // シャドウとハイライト: まわりの明るさを見て、暗い側と明るい側だけを動かす。細部の濃淡はそのまま残る
+  float zone=lum(b), dk=smoothstep(.0,.12,zone)*(1.-smoothstep(.3,.85,zone)), hi=smoothstep(.55,.95,zone);
+  if(shadow!=0.) c=shadow>0.?1.-pow(max(1.-c,0.),vec3(1.+shadow*dk)):c*(1.+shadow*.6*dk);
+  if(high!=0.) c=high>0.?1.-pow(max(1.-c,0.),vec3(1.+high*hi)):c*(1.+high*.16*hi*(1.-smoothstep(.85,1.,zone)));
+  c=expo>0.?1.-pow(max(1.-c,0.),vec3(exp2(expo))):c*exp2(expo);
+  float cy=clamp(lum(c),0.,1.), md=4.*cy*(1.-cy); c+=(vec3(.09,.012,-.09)*warm+vec3(.035,-.03,.03)*tint)*md; // 白と黒は染めない
+  c=clamp(c,0.,1.); vec3 S=c*c*(3.-2.*c); c=contrast>=0.?mix(c,S,contrast):mix(c,2.*c-S,-contrast);
   c=mix(vec3(lum(c)),c,1.+sat);
   // フィルター。白と黒は染めず、中間の明るさにだけ薄く色をのせる
   if(famt>0.){ vec3 g=1.-pow(1.-c,vec3(1.+fgain.a)); g.b+=max(0.,min(g.r,g.g)-g.b)*fmix.z; float gy=clamp(lum(g),0.,1.); g+=fgain.rgb*4.*gy*(1.-gy);
@@ -151,6 +156,9 @@ export const FILTERS={
 
 export const canP3=()=>{ try{ return matchMedia('(color-gamut: p3)').matches && 'drawingBufferColorSpace' in WebGL2RenderingContext.prototype && 'unpackColorSpace' in WebGL2RenderingContext.prototype &&
   document.createElement('canvas').getContext('2d',{colorSpace:'display-p3'}).getContextAttributes().colorSpace==='display-p3'; }catch{ return false; } };
+
+// バーを最大にしたときの実際の強さ。ここまでなら自然に見える、という上限にしてある
+const CAP={smooth:.5,pore:.5,keep:.4,white:.4,glow:.4,gloss:.8,even:.4,under:.45,eye:.6,lip:.6,cheek:.35,teeth:.7,expo:.35,contrast:.24,sat:.2,warm:.45,shadow:.5,high:.5,tint:.5,sharp:.6,big:.5,slim:.5,nose:.6};
 
 export class Engine{
   constructor(canvas){
@@ -202,13 +210,23 @@ export class Engine{
   crop(x,y,w,h,ow,oh,raw=false){
     const c=document.createElement('canvas'); c.width=ow; c.height=oh;
     const g=c.getContext('2d',{colorSpace:this.space}); g.imageSmoothingQuality='high';
-    g.drawImage(this.img,x*this.nx,y*this.ny,w*this.nx,h*this.ny,0,0,ow,oh);
+    const t=this.turn, N=this.nx, W=t&1?this.h:this.w, H=t&1?this.w:this.h; // W,H は回転前の大きさ
+    if(!t) g.drawImage(this.img,x*N,y*this.ny,w*N,h*this.ny,0,0,ow,oh);
+    else { // 元の写真の該当範囲だけを、向きを変えながら写す
+      const [X,Y,a,b]=t===1?[y,H-x-w,h,w]:t===2?[W-x-w,H-y-h,w,h]:[W-y-h,x,h,w], [p,q]=t&1?[oh,ow]:[ow,oh];
+      g.save(); g.translate(ow/2,oh/2); g.rotate(t*Math.PI/2); g.drawImage(this.img,X*N,Y*this.ny,a*N,b*this.ny,-p/2,-q/2,p,q); g.restore(); }
     if(!raw) for(const p of this.patches) if(p.x<x+w&&p.y<y+h&&p.x+p.n>x&&p.y+p.n>y) g.drawImage(p.c,(p.x-x)*ow/w,(p.y-y)*oh/h,p.n*ow/w,p.n*oh/h);
     return c;
   }
   load(img,w,h){
-    this.img=img; this.w=w; this.h=h; this.nx=img.naturalWidth/w; this.ny=img.naturalHeight/h; this.spots=[]; this.patches=[]; this.personMask=null; this.bokKey=null;
+    this.img=img; this.turn=0; this.w=w; this.h=h; this.nx=img.naturalWidth/w; this.ny=img.naturalHeight/h; this.spots=[]; this.patches=[]; this.personMask=null; this.bokKey=null;
     this.refresh(); this.setFaces([]);
+  }
+  // 90度ずつ右へ回す。t は元の向きから数えた回数、lms はその向きで見つけた顔、spots はその向きの座標
+  setTurn(t,lms,spots){
+    const d=(t-this.turn+4)%4; if(!d) return false; let m=this.personMask;
+    for(let i=0;i<d;i++){ [this.w,this.h]=[this.h,this.w]; if(m){ const n={w:m.h,h:m.w,data:new Float32Array(m.data.length)}; for(let y=0;y<n.h;y++)for(let x=0;x<n.w;x++) n.data[y*n.w+x]=m.data[(m.h-1-x)*m.w+y]; m=n; } }
+    this.turn=t; this.personMask=m; this.patches=[]; this.spots=[]; this.refresh(); this.setFaces(lms); this.setSpots(spots); return true;
   }
   refresh(){
     const {w,h}=this,k=Math.min(1,1600/Math.max(w,h));
@@ -247,6 +265,8 @@ export class Engine{
     }
     // 写真を明るくする余地 (0..1.8)。肌がもう明るければ 0 に近い
     const T=F.length?F[0].tone:null; this.room=T?Math.min(1.8,Math.max(0,(.84-(T[0]*.299+T[1]*.587+T[2]*.114))/.26)):.5;
+    // 肌の黄ばみ (0..1)。白熱灯などで黄色くかぶった写真ほど 1 に近い
+    this.yellow=T?Math.min(1,Math.max(0,(T[1]-T[2]-.07)/.12)):0;
   }
   maps(){
     const {w,size,work}=this,W=work.width,H=work.height,S={w:W,h:H}, k=W/w, r1=Math.max(1.2,size*k*.009), r2=Math.max(3,size*k*.05), px1=[1/W,1/H];
@@ -270,7 +290,7 @@ export class Engine{
   prep(s){
     if(!s.bg||!this.personMask){ if(!this.tex.bok) this.put('bok',{w:1,h:1}); return; }
     if(this.bokKey===s.bg) return; this.bokKey=s.bg;
-    const W=this.work.width,H=this.work.height,r=Math.max(W,H)*(.004+.024*s.bg); this.put('bok',{w:Math.max(1,W>>1),h:Math.max(1,H>>1)},this.half); const Q={w:this.tex.bok.w,h:this.tex.bok.h}; this.pass(this.pBok,'view','bok',r/W,r/H,'pm');
+    const W=this.work.width,H=this.work.height,r=Math.max(W,H)*(.004+.015*s.bg); this.put('bok',{w:Math.max(1,W>>1),h:Math.max(1,H>>1)},this.half); const Q={w:this.tex.bok.w,h:this.tex.bok.h}; this.pass(this.pBok,'view','bok',r/W,r/H,'pm');
     this.put('bt',Q,this.half); this.pass(this.pBlur,'bok','bt',r*.14/W,0); this.pass(this.pBlur,'bt','bok',0,r*.14/H); this.drop('bt'); // 粒の跡をならす
   }
 
@@ -354,14 +374,14 @@ export class Engine{
   warps(s){
     const p=[],m=[],e=[],hc=[],hx=[]; let max=0,hmax=0;
     const on=i=>s.slim&&!s.skip?.includes(i);
-    if(this.geo.some((f,i)=>on(i))) this.geo.forEach((f,i)=>{ const a=f.P(10),b=f.P(152),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,hy=L*.525,w=Math.max(f.d(234,454)*.525,hy*.7),k=on(i)?s.slim*.15:0;
+    if(this.geo.some((f,i)=>on(i))) this.geo.forEach((f,i)=>{ const a=f.P(10),b=f.P(152),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,hy=L*.525,w=Math.max(f.d(234,454)*.525,hy*.7),k=on(i)?s.slim*CAP.slim*.15:0;
       hc.push((a[0]+b[0])/2,(a[1]+b[1])/2,w,hy); hx.push((b[0]-a[0])/L,(b[1]-a[1])/L,k,0); hmax+=k*1.6*Math.max(w,hy); });
     for(const [i,f] of this.geo.entries()){
       const mid=f.P(1), ax=f.P(10), bx=f.P(152), L=Math.hypot(bx[0]-ax[0],bx[1]-ax[1])||1, n=[(bx[1]-ax[1])/L,-(bx[0]-ax[0])/L];
       const push=(i,R,amt)=>{ const q=f.P(i), t=(q[0]-mid[0])*n[0]+(q[1]-mid[1])*n[1], g=-Math.sign(t)*amt*f.size; p.push(...q,R*f.size,0); m.push(n[0]*g,n[1]*g); max=Math.max(max,Math.abs(g)); };
-      if(on(i)) for(const side of JAW) for(const j of side) push(j,.34,s.slim*.012);
-      if(s.nose) for(const i of [129,358]) push(i,.13,s.nose*.03);
-      if(s.big) for(const E of EYES){ const a=f.P(E[0]),b=f.P(E[8]),R=Math.hypot(a[0]-b[0],a[1]-b[1])*.95; e.push((a[0]+b[0])/2,(a[1]+b[1])/2,R,s.big*.2); max=Math.max(max,R*.08*s.big+1); }
+      if(on(i)) for(const side of JAW) for(const j of side) push(j,.34,s.slim*CAP.slim*.012);
+      if(s.nose) for(const i of [129,358]) push(i,.13,s.nose*CAP.nose*.03);
+      if(s.big) for(const E of EYES){ const a=f.P(E[0]),b=f.P(E[8]),R=Math.hypot(a[0]-b[0],a[1]-b[1])*.95; e.push((a[0]+b[0])/2,(a[1]+b[1])/2,R,s.big*CAP.big*.2); max=Math.max(max,R*.08*s.big+1); }
     }
     return {p,m,e,hc,hx,hedge:Math.max(1,...this.geo.map(f=>f.size*.35)),max:max*1.05+hmax+4};
   }
@@ -394,8 +414,8 @@ export class Engine{
     if(W.e.length) gl.uniform4fv(u('we'),W.e);
     gl.uniform1i(u('nh'),W.hc.length/4); gl.uniform1f(u('hedge'),W.hedge); if(W.hc.length){ gl.uniform4fv(u('hc'),W.hc); gl.uniform4fv(u('hx'),W.hx); }
     if(this.geo.length){ gl.uniform4fv(u('faces'),this.geo.flatMap(g=>g.box)); gl.uniform3fv(u('tone'),this.geo.flatMap(g=>g.tone)); }
-    f('smooth_',s.smooth); f('keep',s.keep); f('white',s.white); f('even_',s.even); f('under',s.under); f('eye',s.eye); f('lip',s.lip); f('cheek',s.cheek);
-    f('expo',s.expo*.8); f('contrast',s.contrast*.6); f('sat',s.sat*.6); f('warm',s.warm); f('sharp',s.sharp); f('glow',s.glow); f('pore',s.pore); f('gloss',s.gloss); f('teeth',s.teeth); f('bg',this.personMask?s.bg:0);
+    f('keep',1-(1-s.keep)*CAP.keep); for(const k of ['white','under','eye','lip','cheek','sharp','glow','pore','gloss','teeth','expo','contrast','sat','warm','shadow','high','tint']) f(k,s[k]*CAP[k]);
+    f('smooth_',s.smooth*CAP.smooth); f('even_',s.even*CAP.even); f('bg',this.personMask?s.bg:0);
     const rgb=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16)/255);
     gl.uniform3f(u('lipC'),...rgb(s.lipColor)); gl.uniform3f(u('cheekC'),1,.62,.62);
     const F=FILTERS[s.filter]||FILTERS.none; gl.uniform4f(u('fgain'),...F.g.slice(0,3),F.g[3]*Math.min(1,.35+this.room)); gl.uniform4f(u('fmix'),...F.m); f('famt',s.filter==='none'?0:s.famt);
