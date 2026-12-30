@@ -63,10 +63,10 @@ float headR(int i,vec2 p){ vec2 e=p-hc[i].xy,a=hx[i].xy; return length(vec2(e.x*
 // 顔全体を中心へ向けて縮める。まわりの髪や首へはなだらかにつなぎ、となりの人の顔は動かさない
 vec2 head(vec2 p){
   vec2 s=vec2(0.);
-  for(int i=0;i<nh;i++){ if(hx[i].z<=0.) continue; float r=headR(i,p); if(r>=2.4) continue;
+  for(int i=0;i<nh;i++){ if(hx[i].z+hx[i].w<=0.) continue; float r=headR(i,p); if(r>=2.4) continue;
     float w=mix(.55,1.,smoothstep(0.,1.,r))*(1.-smoothstep(1.2,2.4,r));
     for(int j=0;j<nh;j++) if(j!=i) w*=smoothstep(.8,1.6,headR(j,p));
-    s+=(p-hc[i].xy)*hx[i].z*w; }
+    vec2 e=p-hc[i].xy; s+=(e*hx[i].z+hx[i].xy*dot(e,hx[i].xy)*hx[i].w)*w; } // w は縦だけを縮める強さ
   vec2 d=mix(p,img-p,step(0.,s)); return p+s*clamp(d/hedge,0.,1.);
 }
 void main(){
@@ -97,19 +97,21 @@ void main(){
     near=max(near,(1.-smoothstep(.1,.2,dc))*ly);
     float by=1.-smoothstep(1.,1.7,r), th=min(.18,.8*length(chroma(tone[i]))); strict=max(strict,(1.-smoothstep(mix(.5,1.,by)*th*.5,mix(.55,1.,by)*th,dc))*ly*(1.-smoothstep(3.,9.,r))*mix(.85,1.,by)); }
   float skin=max(a.r*near,strict)*(1.-min(1.,a.g+a.b));
-  c-=skin*smooth_*mid;
-  c-=skin*smooth_*(1.-keep)*fine;
+  // 涙袋と二重の線は、ならす加工の対象から外して立体感を残す
+  float flat_=skin*(1.-.92*min(1.,texture(m3,u).g));
+  c-=flat_*smooth_*mid;
+  c-=flat_*smooth_*(1.-keep)*fine;
   // 毛穴: 小さくて暗い点を中心に埋める。明るい側の質感は多めに残し、輪郭やしわのような強い線は避ける
-  float pd=skin*pore*(1.-smoothstep(.1,.22,abs(lum(c-b))));
+  float pd=flat_*pore*(1.-smoothstep(.1,.22,abs(lum(c-b))));
   c-=pd*(min(fine,0.)*.9+max(fine,0.)*.45)*(1.-smooth_*(1.-keep));
   c-=pd*(min(mid,0.)*.9+max(mid,0.)*.4)*(1.-smooth_);
   // 頬やおでこの広いムラをならし、もともと光が当たっている所にだけツヤを足す
   vec3 wd=b-texture(wide,u).rgb; float hl=clamp(lum(wd),0.,.12);
-  c-=skin*even_*.45*mix(vec3(lum(wd)),wd,.4);
+  c-=flat_*even_*.45*mix(vec3(lum(wd)),wd,.4);
   c+=skin*gloss*hl*1.5*(1.-c);
   vec2 dc=chroma(b)-chroma(t); float red=max(dc.x-.012,0.)*skin*even_*.8;
   c+=vec3(-red*.9,red*.25,red*.3); // 赤みを引いたぶん黄色く見えないように、青も少し足す
-  float dark=clamp(lum(t)-lum(b),0.,.22);
+  float dark=clamp(lum(t)-lum(texture(wide,u).rgb),0.,.22); // 広い暗さだけを見て持ち上げ、涙袋の影の線は埋めない
   c+=k.r*(1.-min(1.,a.g*1.5))*under*dark*.75*t/max(.2,lum(t));
   // もともと明るい肌や明るい部分ほど弱めて、白飛びを防ぐ
   float w=skin*white*mix(.15,1.,clamp((.84-lum(t))/.26,0.,1.))*(1.-.8*smoothstep(.7,.95,lum(b))); vec3 up=1.-pow(max(1.-c,0.),vec3(1.+.55*w)); up=mix(up,vec3(lum(up)),.12*w); up.b+=.012*w; c=up; c.b+=skin*min(1.,white*1.1+even_*.15)*.55*max(0.,c.g-c.b); // 黄ぐすみを取って透明感を出す
@@ -254,6 +256,8 @@ export class Engine{
     });
     this.size=F.length?F.map(f=>f.size).sort((a,b)=>a-b)[F.length>>1]:L*.3;
   }
+  // 一番大きい顔の幅が、写真の短い辺に占める割合。大きいほど近くで撮っている
+  closeness(){ return this.geo?.length?Math.max(...this.geo.map(f=>f.d(234,454)))/Math.min(this.w,this.h):0; }
   // 肌色の基準
   tones(){
     const {w,h,work,geo:F}=this,W=work.width,H=work.height,g=work.getContext('2d',{colorSpace:this.space});
@@ -361,25 +365,26 @@ export class Engine{
       for(const [i,j] of [[50,205],[280,425]]){ const p=f.P(i),q=f.P(j),x=(p[0]+q[0])/2,y=(p[1]+q[1])/2,r=f.size*.2;
         const G=g.createRadialGradient(x,y,0,x,y,r); G.addColorStop(0,'rgb(0,220,0)'); G.addColorStop(.5,'rgb(0,110,0)'); G.addColorStop(1,'rgb(0,0,0)'); g.fillStyle=G; g.fillRect(x-r,y-r,2*r,2*r); }
     });
-    const t=make((g,f)=>{ poly(g,f,LIPI); g.fillStyle='#f00'; g.fill(); });
+    const t=make((g,f)=>{ poly(g,f,LIPI); g.fillStyle='#f00'; g.fill();
+      g.strokeStyle='rgb(0,86,0)'; g.lineCap='round'; for(const e of EYES) for(const [ids,ws] of [[e.slice(0,9),[.21,.17,.13]],[[...e.slice(8),e[0]],[.13,.105,.08]]]) for(const w of ws){ g.beginPath(); ids.forEach((i,n)=>g[n?'lineTo':'moveTo'](...f.P(i))); g.lineWidth=f.size*w; g.stroke(); } });
     const r=size*k*.014;
     for(const [n,c,m] of [['m1',a,1],['m2',b,.8],['m3',t,.35]]){ this.put('mc',c); this.put('mt',{w:W,h:H}); this.pass(this.pBlur,'mc','mt',r*m/W,0); this.put(n,{w:W,h:H}); this.pass(this.pBlur,'mt',n,0,r*m/H); }
   }
   // シェーダーの head() と同じ計算
   headMap(W,x,y){
     const N=W.hc.length/4,R=(i,x,y)=>{ const [cx,cy,a,b]=W.hc.slice(i*4,i*4+4),[u,v]=W.hx.slice(i*4,i*4+2),ex=x-cx,ey=y-cy; return Math.hypot((ex*v-ey*u)/a,(ex*u+ey*v)/b); }, st=(a,b,t)=>{ t=Math.min(1,Math.max(0,(t-a)/(b-a))); return t*t*(3-2*t); };
-    let sx=0,sy=0; for(let i=0;i<N;i++){ const k=W.hx[i*4+2],r=R(i,x,y); if(k<=0||r>=2.4) continue; let w=(.55+.45*st(0,1,r))*(1-st(1.2,2.4,r)); for(let j=0;j<N;j++) if(j!==i) w*=st(.8,1.6,R(j,x,y)); sx+=(x-W.hc[i*4])*k*w; sy+=(y-W.hc[i*4+1])*k*w; }
+    let sx=0,sy=0; for(let i=0;i<N;i++){ const [ax,ay,k,l]=W.hx.slice(i*4,i*4+4),r=R(i,x,y); if(k+l<=0||r>=2.4) continue; let w=(.55+.45*st(0,1,r))*(1-st(1.2,2.4,r)); for(let j=0;j<N;j++) if(j!==i) w*=st(.8,1.6,R(j,x,y)); const ex=x-W.hc[i*4],ey=y-W.hc[i*4+1],t=(ex*ax+ey*ay)*l; sx+=(ex*k+ax*t)*w; sy+=(ey*k+ay*t)*w; }
     const g=(s,v,n)=>s*Math.min(1,Math.max(0,(s>=0?n-v:v)/W.hedge)); return [x+g(sx,x,this.w),y+g(sy,y,this.h)];
   }
   warps(s){
     const p=[],m=[],e=[],hc=[],hx=[]; let max=0,hmax=0;
-    const on=i=>s.slim&&!s.skip?.includes(i);
-    if(this.geo.some((f,i)=>on(i))) this.geo.forEach((f,i)=>{ const a=f.P(10),b=f.P(152),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,hy=L*.525,w=Math.max(f.d(234,454)*.525,hy*.7),k=on(i)?s.slim*CAP.slim*.15:0;
-      hc.push((a[0]+b[0])/2,(a[1]+b[1])/2,w,hy); hx.push((b[0]-a[0])/L,(b[1]-a[1])/L,k,0); hmax+=k*1.6*Math.max(w,hy); });
+    const on=i=>(s.slim||s.long)&&!s.skip?.includes(i);
+    if(this.geo.some((f,i)=>on(i))) this.geo.forEach((f,i)=>{ const a=f.P(10),b=f.P(152),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,hy=L*.525,w=Math.max(f.d(234,454)*.525,hy*.7),k=on(i)?s.slim*CAP.slim*.15:0,l=on(i)?(s.long||0)*.09:0;
+      hc.push((a[0]+b[0])/2,(a[1]+b[1])/2,w,hy); hx.push((b[0]-a[0])/L,(b[1]-a[1])/L,k,l); hmax+=(k+l)*1.6*Math.max(w,hy); });
     for(const [i,f] of this.geo.entries()){
       const mid=f.P(1), ax=f.P(10), bx=f.P(152), L=Math.hypot(bx[0]-ax[0],bx[1]-ax[1])||1, n=[(bx[1]-ax[1])/L,-(bx[0]-ax[0])/L];
       const push=(i,R,amt)=>{ const q=f.P(i), t=(q[0]-mid[0])*n[0]+(q[1]-mid[1])*n[1], g=-Math.sign(t)*amt*f.size; p.push(...q,R*f.size,0); m.push(n[0]*g,n[1]*g); max=Math.max(max,Math.abs(g)); };
-      if(on(i)) for(const side of JAW) for(const j of side) push(j,.34,s.slim*CAP.slim*.012);
+      if(s.slim&&on(i)) for(const side of JAW) for(const j of side) push(j,.34,s.slim*CAP.slim*.012);
       if(s.nose) for(const i of [129,358]) push(i,.13,s.nose*CAP.nose*.03);
       if(s.big) for(const E of EYES){ const a=f.P(E[0]),b=f.P(E[8]),R=Math.hypot(a[0]-b[0],a[1]-b[1])*.95; e.push((a[0]+b[0])/2,(a[1]+b[1])/2,R,s.big*CAP.big*.2); max=Math.max(max,R*.08*s.big+1); }
     }
