@@ -247,12 +247,13 @@ export class Engine{
     const {w,h}=this,k=Math.min(1,1600/Math.max(w,h));
     this.work=this.crop(0,0,w,h,Math.round(w*k),Math.round(h*k)); this.put('view',this.work);
   }
-  // 撮影中の映像を1コマ受け取る。lms があるときだけ顔の位置を更新する
-  frame(video,limit,lms,retone){
-    const w=video.videoWidth,h=video.videoHeight,k=Math.min(1,limit/Math.max(w,h)),W=Math.round(w*k),H=Math.round(h*k);
-    if(!this.live||this.live.width!==W||this.live.height!==H){ this.live=document.createElement('canvas'); this.live.width=W; this.live.height=H; this.geo=[]; retone=true; }
-    this.work=this.live; this.w=W; this.h=H; this.patches=[]; this.personMask=null;
-    this.work.getContext('2d',{colorSpace:this.space,willReadFrequently:false}).drawImage(video,0,0,W,H); this.put('view',this.work);
+  // 撮影中の映像を1コマ受け取る。見せる絵は長い辺 show px、肌などの分析は長い辺 limit px で行う。lms があるときだけ顔の位置を更新する
+  frame(video,show,limit,lms,retone){
+    const w=video.videoWidth,h=video.videoHeight,fit=n=>{ const k=Math.min(1,n/Math.max(w,h)); return [Math.round(w*k),Math.round(h*k)]; },[W,H]=fit(show),[a,b]=fit(Math.min(show,limit));
+    const sized=(c,W,H)=>{ if(c&&c.width===W&&c.height===H) return c; c=document.createElement('canvas'); c.width=W; c.height=H; return c; }, paint=(c,src)=>{ const g=c.getContext('2d',{colorSpace:this.space}); g.imageSmoothingQuality='high'; g.drawImage(src,0,0,c.width,c.height); };
+    if(this.w!==W||this.h!==H||!this.live){ this.geo=[]; retone=true; }
+    this.live=sized(this.live,W,H); this.work=this.mini=sized(this.mini,a,b); this.w=W; this.h=H; this.patches=[]; this.personMask=null;
+    paint(this.live,video); paint(this.mini,this.live); this.put('detail',this.live); this.put('view',this.mini);
     if(lms||!this.tex.m1){ const old=this.geo||[]; this.geometry(lms||[]); if(retone||old.length!==this.geo.length) this.tones(); else this.geo.forEach((f,i)=>f.tone=old[i].tone); this.masks(this.geo,this.size); }
     this.maps();
   }
