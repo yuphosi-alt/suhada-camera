@@ -166,7 +166,7 @@ input[type=range]::-moz-range-thumb{width:23px;height:23px;border-radius:50%;bac
 
 <script type="module">
 import {burst} from './burst.js?v=8';
-import {Engine,FILTERS,detector,faceMode,person,readExif,writeExif} from './engine.js?v=8';
+import {Engine,FILTERS,detector,faceMode,person,personNow,personLoad,readExif,writeExif} from './engine.js?v=9';
 const $=i=>document.getElementById(i);
 const ZERO={k:0,p:0,glow:0,pore:0,gloss:0,teeth:0,bg:0,smooth:0,keep:1,white:0,even:0,under:0,eye:0,big:0,long:0,slim:0,nose:0,lip:0,cheek:0,expo:0,contrast:0,sat:0,warm:0,shadow:0,high:0,tint:0,sharp:0,filter:'none',famt:.7,lipColor:'#d2495a'};
 // iPhoneの写真編集でよく紹介される人物向けの組み合わせを、弱めにそろえたもの。
@@ -203,7 +203,7 @@ let raf=0,idle=0;
 const paint=()=>{ raf||=requestAnimationFrame(()=>{ raf=0; if(!ready) return; const c=$('gl'),r=region(); comparing&&S.spots.length?eng.screen(S,r,true,eng.rawView(r),'raw'):eng.screen(S,r,comparing,rect);
   const pct=Math.round(view.k*100); $('zoom').textContent=view.k>fit*1.01?`${pct}%`:`${eng.w} × ${eng.h}px`; if($('zoom').textContent!==paint.z){ paint.z=$('zoom').textContent; $('zoom').className='tag'; clearTimeout(paint.t); paint.t=setTimeout(()=>$('zoom').className='tag rest',2000); } }); };
 const region=()=>{ const c=$('gl'); return [view.x-c.width/2/view.k,view.y-c.height/2/view.k,c.width/view.k,c.height/view.k]; };
-const settle=()=>{ clearTimeout(idle); idle=setTimeout(()=>{ if(!ready) return; const r=region(); rect=view.k>eng.work.width/eng.w*1.05?eng.detail(r,S):null; paint(); },140); };
+const settle=()=>{ if(S.long>0&&cutFail!==job) cutout(true); clearTimeout(idle); idle=setTimeout(()=>{ if(!ready) return; const r=region(); rect=view.k>eng.work.width/eng.w*1.05?eng.detail(r,S):null; paint(); },140); };
 const size=()=>{ const s=$('stage'),d=Math.min(devicePixelRatio||1,3),c=$('gl'); c.width=Math.max(1,s.clientWidth*d); c.height=Math.max(1,s.clientHeight*d); if(eng?.img){ const was=view.k<=fit*1.01; fit=Math.min(c.width/eng.w,c.height/eng.h); if(was) home(); else clampView(); rect=null; paint(); settle(); } };
 const home=()=>{ view={x:eng.w/2,y:eng.h/2,k:fit}; };
 const clampView=()=>{ const c=$('gl'); view.k=Math.min(Math.max(view.k,fit),Math.max(4,fit*4)); const hw=c.width/2/view.k,hh=c.height/2/view.k;
@@ -344,13 +344,13 @@ function erase(p){
   o.style.cssText=`left:${(p[0]+b.width/2)/d-z/2}px;top:${(p[1]+b.height/2)/d-z/2}px;width:${z}px;height:${z}px`; o.animate([{opacity:1,transform:'scale(1.5)'},{opacity:0,transform:'scale(1)'}],{duration:450,easing:'ease-out'});
   S={...S,spots:[...S.spots,c]}; eng.setSpots(S.spots); rect=null; commit(); paint(); settle();
 }
-// 背景ぼかしを初めて使うときに、人物を切り分ける
-let cutting=0;
-async function cutout(){
-  if(!ready||eng.personMask||cutting===job) return; const me=cutting=job; toast('人物と背景を見分けています。',8000);
+// 背景ぼかしや近さ補正を初めて使うときに、人物を切り分ける。近さ補正は、背景を動かさないために使う
+let cutting=0,cut,cutFail=0;
+const cutout=quiet=>{ if(!ready||eng.personMask) return; if(cutting!==job){ cutting=job; cut=split(job); } if(!quiet) toast('人物と背景を見分けています。',8000); return cut; };
+async function split(me){
   try{ const k=Math.min(1,512/Math.max(eng.w,eng.h)),m=await person(eng.crop(0,0,eng.w,eng.h,Math.round(eng.w*k),Math.round(eng.h*k))); if(me!==job) return;
-    eng.setPerson(m); $('toast').hidden=true; paint(); settle(); }
-  catch(e){ console.error(e); if(me===job) toast('背景を見分けられませんでした。通信を確認して、もう一度「背景」を押してください。',6000); } finally{ if(cutting===me) cutting=0; }
+    eng.setPerson(m); if($('toast').textContent.startsWith('人物と背景')) $('toast').hidden=true; thumbs.clear(); ui(); paint(); settle(); }
+  catch(e){ console.error(e); cutFail=me; if(me===job&&tab==='bg') toast('背景を見分けられませんでした。通信を確認して、もう一度「背景」を押してください。',6000); } finally{ if(cutting===me) cutting=0; }
 }
 
 // ---- 読み込み ----
@@ -371,7 +371,7 @@ async function open(file,camera,beauty=false,near=false){ const look='natural';
     if(me!==job) return; busy('顔を探しています',.95); await new Promise(r=>setTimeout(r,30)); const d=await faceMode('IMAGE'); if(me!==job) return;
     const k=Math.min(1,1280/Math.max(eng.w,eng.h)), r=d.detect(eng.crop(0,0,eng.w,eng.h,Math.round(eng.w*k),Math.round(eng.h*k)));
     facesBy={0:r.faceLandmarks}; faces=r.faceLandmarks.length; eng.setFaces(r.faceLandmarks); rect=null;
-    if(at===0){ S={...S,...recipe(look),...(near&&faces?nearFix(eng):{})}; hist=[{...S}]; } thumbs.clear(); ui(); paint(); settle(); busy();
+    if(at===0){ S={...S,...recipe(look),...(near&&faces?nearFix(eng):{})}; hist=[{...S}]; } if(S.long>0){ await cutout(true); if(me!==job) return; } thumbs.clear(); ui(); paint(); settle(); busy();
     if(!faces) toast('顔が見つかりませんでした。明るさと色味の調整は使えます。',6000);
     else if(camera) toast('撮った写真は、保存を押すまで端末に残りません。',5000);
   }catch(e){ console.error(e); if(me!==job) return; busy();
@@ -412,13 +412,15 @@ async function liveStart(){
   liveStop(); if(!stream||!showLive()) return; const me=liveRun,v=$('video'),c=$('live');
   try{
     const d=await faceMode('VIDEO'); if(me!==liveRun) return; leng??=new Engine(c);
-    let n=0,slow=0,last=0,s=null,fence=null,t0=0,rest=0; const gl=leng.gl; c.classList.toggle('mirror',v.classList.contains('mirror'));
+    let n=0,slow=0,last=0,s=null,fence=null,t0=0,rest=0,mask=null,ask=0; const gl=leng.gl, cut=document.createElement('canvas'); c.classList.toggle('mirror',v.classList.contains('mirror'));
     // 前のコマをGPUが描き終えるまで次を始めない。シャッターの反応を優先し、遅い端末では映像を小さくする
     const step=()=>{ if(me!==liveRun){ if(fence) gl.deleteSync(fence); return; } requestAnimationFrame(step); const t=performance.now();
       if(fence){ if(gl.getSyncParameter(fence,gl.SYNC_STATUS)!==gl.SIGNALED&&t-t0<2000) return; gl.deleteSync(fence); fence=null; const cost=t-t0; slow=slow?slow*.7+cost*.3:cost; rest=t+Math.min(120,cost*.4); c.hidden=false;
         if(n>5&&slow>70){ if(limit>400){ limit=Math.round(limit*.7); slow=0; n=0; } else if(slow>300){ liveStop(); toast('この端末では、撮影中の仕上がり表示を止めました。撮った写真にはかかります。',5000); return; } } }
       if(t<rest||shooting||v.readyState<2||!v.videoWidth||v.currentTime===last) return; last=v.currentTime; t0=t;
       try{ const find=n%2===0, r=find?d.detectForVideo(v,t).faceLandmarks:null; leng.frame(v,limit,r,n%24===0); if(!s||n%24===0) { const k=newSkin(); s={...ZERO,...recipe('natural',undefined,leng),...(liveOn()?skinAt(k.sb,k.amt):{}),spots:[]}; } if(find&&facing==='user'){ if(nearOn()) s={...s,...nearFix(leng)}; if(leng.closeness()>.4){ if(++tooNear===8) toast(nearOn()?'顔が近めです。腕を伸ばすと、もっと自然な形に写ります。':'顔が近いと、長く写りやすくなります。腕を伸ばすか、「近さ補正」をオンにしてください。',6000); } }
+        // 近さ補正で背景が曲がらないよう、撮影中も人物と背景を分ける。顔を探さないコマで行う
+        if(s.long>0){ if(!ask){ ask=1; personLoad().catch(e=>console.warn(e)); } if(!find){ const q=256/Math.max(leng.w,leng.h); cut.width=Math.round(leng.w*q); cut.height=Math.round(leng.h*q); cut.getContext('2d').drawImage(leng.work,0,0,cut.width,cut.height); if(mask=personNow(cut)) leng.setPerson(mask); } else leng.personMask=mask; }
         if(c.width!==leng.w||c.height!==leng.h){ c.width=leng.w; c.height=leng.h; } leng.screen(s,[0,0,leng.w,leng.h],false,null); fence=gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE,0); gl.flush(); n++;
       }catch(e){ console.warn(e); liveStop(); } };
     step();
@@ -486,7 +488,7 @@ const canShare=()=>{ try{ return matchMedia('(pointer: coarse)').matches&&!!navi
 const free=()=>{ if(out){ URL.revokeObjectURL(out.url); out=null; } $('outImg').removeAttribute('src'); };
 async function make(type){
   if(!ready||$('save').disabled) return; $('save').disabled=true; $('done').hidden=true; busy('元の解像度で仕上げています',0); await new Promise(r=>setTimeout(r,40));
-  try{
+  try{ if(S.long>0) await cutout(true);
     const r=await eng.export(S,type,.96,p=>busy('元の解像度で仕上げています',p)); r.blob=await writeExif(r.blob,exif); free();
     out={...r,type,url:URL.createObjectURL(r.blob)}; $('outImg').src=out.url;
     $('outSize').textContent=`${r.w} × ${r.h}px`;

@@ -34,14 +34,14 @@ void main(){ vec3 s=vec3(0.); float n=0.;
 const MAXW = 60, MAXE = 12, MAXF = 6;
 const FINAL = `#version 300 es
 precision highp float; in vec2 v; out vec4 o;
-uniform sampler2D src,small,base,m1,m2,wide,m3,bok;
+uniform sampler2D src,small,base,m1,m2,wide,m3,bok,pm;
 uniform vec4 region;      // 出力する範囲 (画像px: x,y,w,h)
 uniform vec4 srcRect;     // srcテクスチャが持つ範囲 (画像px)
 uniform vec2 img; uniform float flip, original;
 uniform vec3 lens; uniform vec2 focus; // レンズ補正, 遠近感補正, 余白を消す拡大率 / 遠近感の中心
 uniform int nw,ne,nf;
 uniform vec4 wp[${MAXW}]; uniform vec2 wm[${MAXW}]; uniform vec4 we[${MAXE}];
-uniform int nh; uniform vec4 hc[${MAXF}],hx[${MAXF}]; uniform float hedge; // 小顔: 中心と半径 / 顔の縦軸と強さ / 写真の端で弱める幅
+uniform int nh; uniform vec4 hc[${MAXF}],hx[${MAXF}]; uniform vec3 hl[${MAXF}]; uniform float hedge,person; // 小顔: 中心と半径 / 顔の縦軸と強さ / 写真の端で弱める幅
 uniform vec4 faces[${MAXF}]; uniform vec3 tone[${MAXF}];
 uniform float smooth_,keep,white,even_,under,eye,lip,cheek,expo,contrast,sat,warm,shadow,high,tint,sharp,glow,pore,gloss,teeth,bg;
 uniform vec3 lipC,cheekC;
@@ -63,11 +63,24 @@ float headR(int i,vec2 p){ vec2 e=p-hc[i].xy,a=hx[i].xy; return length(vec2(e.x*
 // 顔全体を中心へ向けて縮める。まわりの髪や首へはなだらかにつなぎ、となりの人の顔は動かさない
 vec2 head(vec2 p){
   vec2 s=vec2(0.);
-  for(int i=0;i<nh;i++){ if(hx[i].z+hx[i].w<=0.) continue; float r=headR(i,p); if(r>=2.4) continue;
+  for(int i=0;i<nh;i++){ if(hx[i].z<=0.) continue; float r=headR(i,p); if(r>=2.4) continue;
     float w=mix(.55,1.,smoothstep(0.,1.,r))*(1.-smoothstep(1.2,2.4,r));
     for(int j=0;j<nh;j++) if(j!=i) w*=smoothstep(.8,1.6,headR(j,p));
-    vec2 e=p-hc[i].xy; s+=(e*hx[i].z+hx[i].xy*dot(e,hx[i].xy)*hx[i].w)*w; } // w は縦だけを縮める強さ
+    vec2 e=p-hc[i].xy; s+=e*hx[i].z*w; }
   vec2 d=mix(p,img-p,step(0.,s)); return p+s*clamp(d/hedge,0.,1.);
+}
+float who(vec2 p){ float r=max(img.x,img.y)*.003,m=texture(pm,p/img).r*2.; for(int i=0;i<6;i++){ float a=float(i)*1.0472; m+=texture(pm,(p+vec2(cos(a),sin(a))*r)/img).r; } return m/8.; } // 境目のぎざぎざをならした人物らしさ
+// 近さ補正。顔の縦の長さだけを縮める。頭のてっぺんは動かさず、あごから下は首でなだらかに戻す
+vec2 longer(vec2 p){
+  vec2 s=vec2(0.);
+  for(int i=0;i<nh;i++){ if(hl[i].y<=0.) continue; vec2 e=p-hc[i].xy,a=hx[i].xy; float t=dot(e,a)/hc[i].w,x=abs(e.x*a.y-e.y*a.x)/hc[i].z; if(t>2.6||x>2.2||t<-2.2) continue;
+    float d=mix(-hl[i].x,hl[i].y,clamp(t*.5+.5,0.,1.));
+    d*=d<0.?1.-smoothstep(1./(1.+hl[i].z),1.,length(vec2(x/1.2,t/(1.+hl[i].z)))):(1.-smoothstep(1.,2.2,t))*(1.-(person>.5?mix(smoothstep(1.2,2.2,x),smoothstep(.65,1.3,x),smoothstep(.7,1.2,t)):smoothstep(1.05,1.7,x))); // 肩は動かさない
+    for(int j=0;j<nh;j++) if(j!=i) d*=smoothstep(.8,1.6,headR(j,p));
+    s+=a*d; }
+  vec2 d=mix(p,img-p,step(0.,s)); s*=clamp(d/hedge,0.,1.);
+  if(person>.5&&dot(s,s)>0.) s*=smoothstep(.2,.8,max(who(p),who(p+s))); // 背景は動かさない
+  return p+s;
 }
 void main(){
   vec2 f=vec2(v.x,flip>.5?1.-v.y:v.y);
@@ -77,7 +90,7 @@ void main(){
   if(original<.5){
     vec2 C=img*.5, d=(p-C)/lens.z; p=C+d*(1.+lens.x*dot(d,d)/dot(C,C)); // SELFIE_CORRECTOR の warp() と同じ式
     vec2 e0=p-focus, ed=1.-abs(p-C)/C; float sg=min(img.x,img.y)*.32;
-    p+=e0*lens.y*exp(-dot(e0,e0)/(2.*sg*sg))*clamp(min(ed.x,ed.y),0.,1.); if(nh>0) p=head(p); q=p;
+    p+=e0*lens.y*exp(-dot(e0,e0)/(2.*sg*sg))*clamp(min(ed.x,ed.y),0.,1.); if(nh>0) p=longer(head(p)); q=p;
     vec2 s=vec2(0.); float W=0.;
     for(int i=0;i<nw;i++){ vec2 e=(p-wp[i].xy)/wp[i].z; float a=max(0.,1.-dot(e,e)); a*=a; s+=wm[i]*a; W+=a; }
     q=p-s/max(1.,W);
@@ -373,14 +386,24 @@ export class Engine{
   // シェーダーの head() と同じ計算
   headMap(W,x,y){
     const N=W.hc.length/4,R=(i,x,y)=>{ const [cx,cy,a,b]=W.hc.slice(i*4,i*4+4),[u,v]=W.hx.slice(i*4,i*4+2),ex=x-cx,ey=y-cy; return Math.hypot((ex*v-ey*u)/a,(ex*u+ey*v)/b); }, st=(a,b,t)=>{ t=Math.min(1,Math.max(0,(t-a)/(b-a))); return t*t*(3-2*t); };
-    let sx=0,sy=0; for(let i=0;i<N;i++){ const [ax,ay,k,l]=W.hx.slice(i*4,i*4+4),r=R(i,x,y); if(k+l<=0||r>=2.4) continue; let w=(.55+.45*st(0,1,r))*(1-st(1.2,2.4,r)); for(let j=0;j<N;j++) if(j!==i) w*=st(.8,1.6,R(j,x,y)); const ex=x-W.hc[i*4],ey=y-W.hc[i*4+1],t=(ex*ax+ey*ay)*l; sx+=(ex*k+ax*t)*w; sy+=(ey*k+ay*t)*w; }
-    const g=(s,v,n)=>s*Math.min(1,Math.max(0,(s>=0?n-v:v)/W.hedge)); return [x+g(sx,x,this.w),y+g(sy,y,this.h)];
+    let sx=0,sy=0; for(let i=0;i<N;i++){ const [ax,ay,k,l]=W.hx.slice(i*4,i*4+4),r=R(i,x,y); if(k<=0||r>=2.4) continue; let w=(.55+.45*st(0,1,r))*(1-st(1.2,2.4,r)); for(let j=0;j<N;j++) if(j!==i) w*=st(.8,1.6,R(j,x,y)); sx+=(x-W.hc[i*4])*k*w; sy+=(y-W.hc[i*4+1])*k*w; }
+    const g=(s,v,n)=>s*Math.min(1,Math.max(0,(s>=0?n-v:v)/W.hedge)); x+=g(sx,x,this.w); y+=g(sy,y,this.h); sx=sy=0;
+    for(let i=0;i<N;i++){ const [T,B,H]=W.hl.slice(i*3,i*3+3); if(B<=0) continue; const [cx,cy,a,b]=W.hc.slice(i*4,i*4+4),[ax,ay]=W.hx.slice(i*4,i*4+2),ex=x-cx,ey=y-cy,t=(ex*ax+ey*ay)/b,v=Math.abs(ex*ay-ey*ax)/a; if(t>2.6||v>2.2||t<-2.2) continue;
+      let d=-T+(T+B)*Math.min(1,Math.max(0,t*.5+.5)); d*=d<0?1-st(1/(1+H),1,Math.hypot(v/1.2,t/(1+H))):(1-st(1,2.2,t))*(1-(this.personMask?st(1.2,2.2,v)+(st(.65,1.3,v)-st(1.2,2.2,v))*st(.7,1.2,t):st(1.05,1.7,v)));
+      for(let j=0;j<N;j++) if(j!==i) d*=st(.8,1.6,R(j,x,y)); sx+=ax*d; sy+=ay*d; }
+    sx=g(sx,x,this.w); sy=g(sy,y,this.h); if((sx||sy)&&this.personMask){ const m=st(.2,.8,Math.max(this.personAt(x,y),this.personAt(x+sx,y+sy))); sx*=m; sy*=m; } return [x+sx,y+sy];
+  }
+  personAt(x,y){ const m=this.personMask,i=Math.min(m.w-1,Math.max(0,Math.floor(x/this.w*m.w))),j=Math.min(m.h-1,Math.max(0,Math.floor(y/this.h*m.h))); return m.data[j*m.w+i]; }
+  // 額の上から頭のてっぺんまでの長さ (顔の縦の半分を1とする)。髪の分だけ、額のまわりの動きを吸収できる
+  crown(f,c,ax,hy,w){
+    if(!this.personMask) return .35; let H=9; for(const v of [-.3,0,.3]){ let t=1; while(t<1.9){ const x=c[0]-ax[0]*t*hy+ax[1]*v*w,y=c[1]-ax[1]*t*hy-ax[0]*v*w; if(x<0||y<0||x>=this.w||y>=this.h||this.personAt(x,y)<.5) break; t+=.03; } H=Math.min(H,t-1); }
+    return Math.min(.7,Math.max(.1,H));
   }
   warps(s){
-    const p=[],m=[],e=[],hc=[],hx=[]; let max=0,hmax=0;
+    const p=[],m=[],e=[],hc=[],hx=[],hl=[]; let max=0,hmax=0;
     const on=i=>(s.slim||s.long)&&!s.skip?.includes(i);
     if(this.geo.some((f,i)=>on(i))) this.geo.forEach((f,i)=>{ const a=f.P(10),b=f.P(152),L=Math.hypot(b[0]-a[0],b[1]-a[1])||1,hy=L*.525,w=Math.max(f.d(234,454)*.525,hy*.7),k=on(i)?s.slim*CAP.slim*.15:0,l=on(i)?(s.long||0)*.09:0;
-      hc.push((a[0]+b[0])/2,(a[1]+b[1])/2,w,hy); hx.push((b[0]-a[0])/L,(b[1]-a[1])/L,k,l); hmax+=(k+l)*1.6*Math.max(w,hy); });
+      hc.push((a[0]+b[0])/2,(a[1]+b[1])/2,w,hy); hx.push((b[0]-a[0])/L,(b[1]-a[1])/L,k,0); const c=[(a[0]+b[0])/2,(a[1]+b[1])/2],H=l?this.crown(f,c,hx.slice(-4,-2),hy,w):1,all=2*l*hy,T=Math.min(.4*all,.12*H*hy); hl.push(T,all-T,H); hmax+=k*1.6*Math.max(w,hy)+all; });
     for(const [i,f] of this.geo.entries()){
       const mid=f.P(1), ax=f.P(10), bx=f.P(152), L=Math.hypot(bx[0]-ax[0],bx[1]-ax[1])||1, n=[(bx[1]-ax[1])/L,-(bx[0]-ax[0])/L];
       const push=(i,R,amt)=>{ const q=f.P(i), t=(q[0]-mid[0])*n[0]+(q[1]-mid[1])*n[1], g=-Math.sign(t)*amt*f.size; p.push(...q,R*f.size,0); m.push(n[0]*g,n[1]*g); max=Math.max(max,Math.abs(g)); };
@@ -388,7 +411,7 @@ export class Engine{
       if(s.nose) for(const i of [129,358]) push(i,.13,s.nose*CAP.nose*.03);
       if(s.big) for(const E of EYES){ const a=f.P(E[0]),b=f.P(E[8]),R=Math.hypot(a[0]-b[0],a[1]-b[1])*.95; e.push((a[0]+b[0])/2,(a[1]+b[1])/2,R,s.big*CAP.big*.2); max=Math.max(max,R*.08*s.big+1); }
     }
-    return {p,m,e,hc,hx,hedge:Math.max(1,...this.geo.map(f=>f.size*.35)),max:max*1.05+hmax+4};
+    return {p,m,e,hc,hx,hl,hedge:Math.max(1,...this.geo.map(f=>f.size*.35)),max:max*1.05+hmax+4};
   }
   // 以前のアプリ SELFIE_CORRECTOR の crop()。補正で出る余白が消える拡大率
   lens(s){
@@ -409,7 +432,7 @@ export class Engine{
   // region を target(null=画面) に描く。tex はその範囲をふくむソース
   draw(s,region,view,tex,rect,original=false,flip=true){
     const gl=this.gl,P=this.pFin,u=P.u; gl.viewport(...view); gl.useProgram(P.p);
-    [tex,'small','base','m1','m2','wide','m3','bok'].forEach((n,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,this.tex[n].t); gl.uniform1i(u(['src','small','base','m1','m2','wide','m3','bok'][i]),i); });
+    const P1=!!(this.personMask&&this.tex.pm); [tex,'small','base','m1','m2','wide','m3','bok',P1?'pm':'bok'].forEach((n,i)=>{ gl.activeTexture(gl.TEXTURE0+i); gl.bindTexture(gl.TEXTURE_2D,this.tex[n].t); gl.uniform1i(u(['src','small','base','m1','m2','wide','m3','bok','pm'][i]),i); });
     const N=this.lens(s); gl.uniform3f(u('lens'),N.k,N.p,N.z); gl.uniform2f(u('focus'),...N.f);
     const W=this.warps(s), f=(n,x)=>gl.uniform1f(u(n),x);
     gl.uniform4f(u('region'),...region); gl.uniform4f(u('srcRect'),...rect); gl.uniform2f(u('img'),this.w,this.h);
@@ -417,7 +440,7 @@ export class Engine{
     gl.uniform1i(u('nw'),W.p.length/4); gl.uniform1i(u('ne'),W.e.length/4); gl.uniform1i(u('nf'),this.geo.length);
     if(W.p.length){ gl.uniform4fv(u('wp'),W.p); gl.uniform2fv(u('wm'),W.m); }
     if(W.e.length) gl.uniform4fv(u('we'),W.e);
-    gl.uniform1i(u('nh'),W.hc.length/4); gl.uniform1f(u('hedge'),W.hedge); if(W.hc.length){ gl.uniform4fv(u('hc'),W.hc); gl.uniform4fv(u('hx'),W.hx); }
+    gl.uniform1i(u('nh'),W.hc.length/4); gl.uniform1f(u('hedge'),W.hedge); if(W.hc.length){ gl.uniform4fv(u('hc'),W.hc); gl.uniform4fv(u('hx'),W.hx); gl.uniform3fv(u('hl'),W.hl); } f('person',P1?1:0);
     if(this.geo.length){ gl.uniform4fv(u('faces'),this.geo.flatMap(g=>g.box)); gl.uniform3fv(u('tone'),this.geo.flatMap(g=>g.tone)); }
     f('keep',1-(1-s.keep)*CAP.keep); for(const k of ['white','under','eye','lip','cheek','sharp','glow','pore','gloss','teeth','expo','contrast','sat','warm','shadow','high','tint']) f(k,s[k]*CAP[k]);
     f('smooth_',s.smooth*CAP.smooth); f('even_',s.even*CAP.even); f('bg',this.personMask?s.bg:0);
@@ -522,8 +545,15 @@ export function detector(onbytes){
 // 写真は IMAGE、撮影中の映像は VIDEO で動かす
 export async function faceMode(m){ const d=await detector(); if(mode!==m){ mode=m; await d.setOptions({runningMode:m,numFaces:m==='VIDEO'?2:6}); } return d; }
 // 人物と背景を分ける。{data,w,h} を返す
-export async function person(canvas){
-  sg??=(async()=>{ const [{ImageSegmenter},model]=await Promise.all([import(base()+'vision_bundle.mjs'),get('selfie_segmenter.json',1)]);
+let segNow=null;
+// 撮影中の映像用。準備ができていれば、その場で分けて返す。まだなら null
+export const personNow=canvas=>segNow?segment(segNow,canvas):null;
+export const personLoad=()=>segmenter().then(s=>{ segNow=s; });
+export async function person(canvas){ return segment(await segmenter(),canvas); }
+function segmenter(){
+  return sg??=(async()=>{ const [{ImageSegmenter},model]=await Promise.all([import(base()+'vision_bundle.mjs'),get('selfie_segmenter.json',1)]);
     return ImageSegmenter.createFromOptions(wasm(),{baseOptions:{modelAssetBuffer:model,delegate:'CPU'},runningMode:'IMAGE',outputConfidenceMasks:true,outputCategoryMask:false}); })().catch(e=>{ sg=null; throw e; });
-  const r=(await sg).segment(canvas),m=r.confidenceMasks.at(-1),o={data:m.getAsFloat32Array().slice(),w:m.width,h:m.height}; r.close?.(); return o;
+}
+function segment(s,canvas){
+  const r=s.segment(canvas),m=r.confidenceMasks.at(-1),o={data:m.getAsFloat32Array().slice(),w:m.width,h:m.height}; r.close?.(); return o;
 }
